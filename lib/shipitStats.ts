@@ -1,10 +1,17 @@
 // Ship It! play-time and engagement counters, kept in Upstash Redis.
 //
-// The game (public/shipit, built from the ship-it repo) posts small events to
-// /shipit/api/event: "start" on load, "beat" once a minute while the tab is
-// visible, and "m" when the player reaches a milestone. Each event bumps a few
-// counters here; /shipit/stats reads them back. No names, emails or IPs are
-// stored: sessions and players are random IDs made in the browser.
+// The game (public/shipit, built from the ship-it repo, src/telemetry.ts) posts
+// small events to /shipit/api/event:
+//   start  on load
+//   play   when the player starts or continues a game from the title screen
+//          (mode: agency or startup; new or continue; a new startup's concept)
+//   beat   once a minute while the tab is visible (with the mode once one is picked)
+//   m      when the player reaches a milestone, with the mode it happened in
+// Each event bumps a few counters here; /shipit/stats reads them back. No names,
+// emails or IPs are stored: sessions and players are random IDs made in the browser.
+//
+// Counters from before modes were tracked (milestones in one shared hash) are
+// kept and shown separately on the stats page.
 //
 // Connection: the Upstash integration in Vercel's Marketplace sets
 // KV_REST_API_URL / KV_REST_API_TOKEN (older setups: UPSTASH_REDIS_REST_*).
@@ -18,43 +25,96 @@ export const storeConfigured = Boolean(URL_ && TOKEN);
 /** Play-time marks: "sessions that played at least N minutes". */
 export const MINUTE_MARKS = [1, 5, 15, 30, 60] as const;
 
-/** Milestones the game may report, in rough order of progress, with labels. */
-export const MILESTONES: { id: string; label: string }[] = [
-  { id: "week_1", label: "Finished week 1" },
-  { id: "firstShip", label: "Shipped a first project" },
-  { id: "bank5k", label: "Banked $5k" },
-  { id: "week_4", label: "Finished week 4" },
-  { id: "firstHire", label: "Made a first hire" },
-  { id: "garageDone", label: "Outgrew the garage" },
-  { id: "studio", label: "Moved into the studio" },
-  { id: "week_12", label: "Finished week 12" },
-  { id: "team4", label: "Team of 4" },
-  { id: "rep3", label: "3-star reputation" },
-  { id: "firstProduct", label: "Launched an own product" },
-  { id: "bank100k", label: "Banked $100k" },
-  { id: "week_26", label: "Finished week 26" },
-  { id: "empire", label: "Built an empire" },
-  { id: "enterpriseShip", label: "Shipped an enterprise project" },
-  { id: "productHit", label: "Had a product hit" },
-  { id: "week_52", label: "Finished week 52" },
-  { id: "bank1m", label: "Banked $1m" },
-  { id: "agencyOfYear", label: "Agency of the Year" },
-  { id: "ending_allAi", label: "Ending: all-AI agency" },
-  { id: "ending_sold", label: "Ending: sold the agency" },
-  { id: "ending_agencyOfYear", label: "Ending: Agency of the Year" },
-  { id: "gameOver", label: "Went bust (game over)" },
+export const MODES = ["agency", "startup"] as const;
+export type Mode = (typeof MODES)[number];
+export const MODE_LABELS: Record<Mode, string> = { agency: "Agency", startup: "Startup" };
+
+/** Startup concepts the title screen offers (ship-it src/content/startup/concepts.json). */
+export const CONCEPTS: { id: string; label: string }[] = [
+  { id: "loaf", label: "Loaf (B2C, sourdough social network)" },
+  { id: "molar", label: "Molar (B2B, dental office software)" },
+  { id: "nod", label: "Nod (prosumer, gesture note-taking)" },
 ];
-const MILESTONE_IDS = new Set(MILESTONES.map((m) => m.id));
+const CONCEPT_IDS = new Set(CONCEPTS.map((c) => c.id));
+
+type Milestone = { id: string; label: string };
+
+/** Milestones each mode may report, in rough order of progress, with labels. */
+export const MILESTONES: Record<Mode, Milestone[]> = {
+  agency: [
+    { id: "week_1", label: "Finished week 1" },
+    { id: "firstShip", label: "Shipped a first project" },
+    { id: "bank5k", label: "Banked $5k" },
+    { id: "week_4", label: "Finished week 4" },
+    { id: "firstHire", label: "Made a first hire" },
+    { id: "garageDone", label: "Outgrew the garage" },
+    { id: "studio", label: "Moved into the studio" },
+    { id: "week_12", label: "Finished week 12" },
+    { id: "team4", label: "Team of 4" },
+    { id: "rep3", label: "3-star reputation" },
+    { id: "firstProduct", label: "Launched an own product" },
+    { id: "bank100k", label: "Banked $100k" },
+    { id: "week_26", label: "Finished week 26" },
+    { id: "empire", label: "Took the whole building" },
+    { id: "enterpriseShip", label: "Shipped an enterprise project" },
+    { id: "productHit", label: "Had a product hit ($10k/week)" },
+    { id: "week_52", label: "Finished week 52" },
+    { id: "bank1m", label: "Banked $1m" },
+    { id: "agencyOfYear", label: "Agency of the Year" },
+    { id: "ending_allAi", label: "Ending: all-AI agency" },
+    { id: "ending_sold", label: "Ending: sold the agency" },
+    { id: "ending_agencyOfYear", label: "Ending: Agency of the Year" },
+    { id: "gameOver", label: "Went bust (game over)" },
+  ],
+  startup: [
+    { id: "week_1", label: "Finished week 1" },
+    { id: "suLaunched", label: "Shipped a first feature (launched)" },
+    { id: "suSignups", label: "First signups" },
+    { id: "suFirstPaying", label: "First paying customer" },
+    { id: "firstHire", label: "Made a first hire" },
+    { id: "week_4", label: "Finished week 4" },
+    { id: "suPreSeed", label: "Raised a pre-seed" },
+    { id: "suIncubator", label: "Moved into the Incubator" },
+    { id: "suSeed", label: "Raised a seed round" },
+    { id: "suGarageExit", label: "Default alive" },
+    { id: "week_12", label: "Finished week 12" },
+    { id: "suBridge", label: "Took a bridge round" },
+    { id: "suSeriesA", label: "Raised a Series A" },
+    { id: "suHq", label: "Moved into an HQ" },
+    { id: "week_26", label: "Finished week 26" },
+    { id: "suAddOn", label: "Launched an add-on product" },
+    { id: "suSeriesB", label: "Raised a Series B" },
+    { id: "week_52", label: "Finished week 52" },
+    { id: "ending_ipo", label: "Ending: IPO" },
+    { id: "ending_acquired", label: "Ending: acquired" },
+    { id: "ending_acquihire", label: "Ending: acqui-hired" },
+    { id: "ending_ramen", label: "Ending: ramen profitable for good" },
+    { id: "ending_aiTakeover", label: "Ending: the copilot took over" },
+    { id: "ending_ousted", label: "Ending: ousted by the board" },
+    { id: "ending_shutDown", label: "Ending: shut down" },
+    { id: "gameOver", label: "Game over" },
+  ],
+};
+const MILESTONE_IDS: Record<Mode, Set<string>> = {
+  agency: new Set(MILESTONES.agency.map((m) => m.id)),
+  startup: new Set(MILESTONES.startup.map((m) => m.id)),
+};
 
 const K = {
-  totals: "shipit:totals", // hash: sessions, resumed, minutes
+  totals: "shipit:totals", // hash: sessions, resumed, minutes, sessions_v2, picked
   players: "shipit:players", // HyperLogLog of player IDs
   reached: "shipit:reached", // hash: minute mark -> sessions
-  milestones: "shipit:milestones", // hash: milestone id -> count
-  day: (d: string) => `shipit:day:${d}`, // hash: sessions, minutes
+  legacyMilestones: "shipit:milestones", // hash: milestone id -> count (before modes were tracked)
+  mode: (m: Mode) => `shipit:mode:${m}`, // hash: new, continue, sessions, minutes
+  modePlayers: (m: Mode) => `shipit:players:mode:${m}`, // HyperLogLog
+  modeMilestones: (m: Mode) => `shipit:milestones:${m}`, // hash: milestone id -> count
+  concepts: "shipit:concepts", // hash: concept id -> new startups
+  day: (d: string) => `shipit:day:${d}`, // hash: sessions, minutes, new_<mode>, min_<mode>
   dayPlayers: (d: string) => `shipit:players:${d}`, // HyperLogLog
   beatLock: (sid: string) => `shipit:s:${sid}:lb`,
   minutes: (sid: string) => `shipit:s:${sid}:min`,
+  picked: (sid: string) => `shipit:s:${sid}:picked`,
+  sessionMode: (sid: string, m: Mode) => `shipit:s:${sid}:mode:${m}`,
 };
 
 const DAY_TTL = 60 * 60 * 24 * 400;
@@ -79,23 +139,32 @@ async function pipeline(cmds: Cmd[]): Promise<unknown[]> {
 
 const today = () => new Date().toISOString().slice(0, 10);
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
+const isMode = (v: unknown): v is Mode => v === "agency" || v === "startup";
 
 export type GameEvent =
-  | { t: "start"; sid: string; pid: string; resumed?: boolean }
-  | { t: "beat"; sid: string }
-  | { t: "m"; sid: string; id: string };
+  | { t: "start"; sid: string; pid: string; resumed: boolean; v2: boolean }
+  | { t: "play"; sid: string; pid: string; mode: Mode; kind: "new" | "continue"; concept?: string }
+  | { t: "beat"; sid: string; mode?: Mode }
+  | { t: "m"; sid: string; id: string; mode?: Mode };
 
 /** Checks an untrusted request body. Returns null if it isn't a valid event. */
 export function parseEvent(body: unknown): GameEvent | null {
   if (!body || typeof body !== "object") return null;
   const b = body as Record<string, unknown>;
   if (typeof b.sid !== "string" || !ID.test(b.sid)) return null;
+  const mode = isMode(b.mode) ? b.mode : undefined;
   if (b.t === "start" && typeof b.pid === "string" && ID.test(b.pid)) {
-    return { t: "start", sid: b.sid, pid: b.pid, resumed: b.resumed === true };
+    return { t: "start", sid: b.sid, pid: b.pid, resumed: b.resumed === true, v2: b.v === 2 };
   }
-  if (b.t === "beat") return { t: "beat", sid: b.sid };
-  if (b.t === "m" && typeof b.id === "string" && MILESTONE_IDS.has(b.id)) {
-    return { t: "m", sid: b.sid, id: b.id };
+  if (b.t === "play" && mode && typeof b.pid === "string" && ID.test(b.pid) && (b.kind === "new" || b.kind === "continue")) {
+    const concept = mode === "startup" && b.kind === "new" && typeof b.concept === "string" && CONCEPT_IDS.has(b.concept) ? b.concept : undefined;
+    return { t: "play", sid: b.sid, pid: b.pid, mode, kind: b.kind, ...(concept ? { concept } : {}) };
+  }
+  if (b.t === "beat") return { t: "beat", sid: b.sid, ...(mode ? { mode } : {}) };
+  if (b.t === "m" && typeof b.id === "string") {
+    // With a mode, the id must belong to that mode; without one (older builds), to either.
+    const known = mode ? MILESTONE_IDS[mode].has(b.id) : MODES.some((m) => MILESTONE_IDS[m].has(b.id as string));
+    if (known) return { t: "m", sid: b.sid, id: b.id, ...(mode ? { mode } : {}) };
   }
   return null;
 }
@@ -114,6 +183,24 @@ export async function record(e: GameEvent): Promise<void> {
       ["EXPIRE", K.dayPlayers(d), DAY_TTL],
     ];
     if (e.resumed) cmds.push(["HINCRBY", K.totals, "resumed", 1]);
+    if (e.v2) cmds.push(["HINCRBY", K.totals, "sessions_v2", 1]);
+    await pipeline(cmds);
+    return;
+  }
+
+  if (e.t === "play") {
+    const [firstPick, firstInMode] = await pipeline([
+      ["SET", K.picked(e.sid), 1, "NX", "EX", SESSION_TTL],
+      ["SET", K.sessionMode(e.sid, e.mode), 1, "NX", "EX", SESSION_TTL],
+    ]);
+    const cmds: Cmd[] = [
+      ["HINCRBY", K.mode(e.mode), e.kind, 1],
+      ["PFADD", K.modePlayers(e.mode), e.pid],
+    ];
+    if (firstPick === "OK") cmds.push(["HINCRBY", K.totals, "picked", 1]);
+    if (firstInMode === "OK") cmds.push(["HINCRBY", K.mode(e.mode), "sessions", 1]);
+    if (e.kind === "new") cmds.push(["HINCRBY", K.day(d), `new_${e.mode}`, 1], ["EXPIRE", K.day(d), DAY_TTL]);
+    if (e.concept) cmds.push(["HINCRBY", K.concepts, e.concept, 1]);
     await pipeline(cmds);
     return;
   }
@@ -122,28 +209,43 @@ export async function record(e: GameEvent): Promise<void> {
     // At most one counted minute per 50 seconds per session, whatever the client sends.
     const [lock] = await pipeline([["SET", K.beatLock(e.sid), 1, "NX", "EX", 50]]);
     if (lock !== "OK") return;
-    const [mins] = (await pipeline([
+    const cmds: Cmd[] = [
       ["INCR", K.minutes(e.sid)],
       ["EXPIRE", K.minutes(e.sid), SESSION_TTL],
       ["HINCRBY", K.totals, "minutes", 1],
       ["HINCRBY", K.day(d), "minutes", 1],
       ["EXPIRE", K.day(d), DAY_TTL],
-    ])) as number[];
+    ];
+    if (e.mode) cmds.push(["HINCRBY", K.mode(e.mode), "minutes", 1], ["HINCRBY", K.day(d), `min_${e.mode}`, 1]);
+    const [mins] = (await pipeline(cmds)) as number[];
     if ((MINUTE_MARKS as readonly number[]).includes(mins)) {
       await pipeline([["HINCRBY", K.reached, String(mins), 1]]);
     }
     return;
   }
 
-  await pipeline([["HINCRBY", K.milestones, e.id, 1]]);
+  await pipeline([["HINCRBY", e.mode ? K.modeMilestones(e.mode) : K.legacyMilestones, e.id, 1]]);
 }
 
 function hash(raw: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   if (Array.isArray(raw)) {
     for (let i = 0; i + 1 < raw.length; i += 2) out[String(raw[i])] = Number(raw[i + 1]) || 0;
+  } else if (raw && typeof raw === "object") {
+    for (const [k, v] of Object.entries(raw)) out[k] = Number(v) || 0;
   }
   return out;
+}
+
+export interface ModeStats {
+  mode: Mode;
+  label: string;
+  newGames: number;
+  continued: number;
+  sessions: number;
+  players: number;
+  minutes: number;
+  milestones: { id: string; label: string; count: number }[];
 }
 
 export interface Stats {
@@ -151,35 +253,83 @@ export interface Stats {
   resumed: number;
   minutes: number;
   players: number;
+  /** Sessions from builds that report mode picks, and how many of those picked a mode. */
+  sessionsV2: number;
+  picked: number;
   reached: { mark: number; sessions: number }[];
-  milestones: { id: string; label: string; count: number }[];
-  days: { date: string; sessions: number; players: number; minutes: number }[];
+  modes: ModeStats[];
+  concepts: { id: string; label: string; count: number }[];
+  /** Milestones recorded before the game reported modes (all labels, both modes). */
+  legacy: { id: string; label: string; count: number }[];
+  days: {
+    date: string;
+    sessions: number;
+    players: number;
+    minutes: number;
+    newGames: Record<Mode, number>;
+    modeMinutes: Record<Mode, number>;
+  }[];
 }
 
 export async function readStats(dayCount = 14): Promise<Stats> {
   const dates = Array.from({ length: dayCount }, (_, i) =>
     new Date(Date.now() - i * 86400000).toISOString().slice(0, 10),
   );
-  const out = await pipeline([
+  const head: Cmd[] = [
     ["HGETALL", K.totals],
     ["PFCOUNT", K.players],
     ["HGETALL", K.reached],
-    ["HGETALL", K.milestones],
+    ["HGETALL", K.legacyMilestones],
+    ["HGETALL", K.concepts],
+    ...MODES.flatMap((m): Cmd[] => [["HGETALL", K.mode(m)], ["PFCOUNT", K.modePlayers(m)], ["HGETALL", K.modeMilestones(m)]]),
+  ];
+  const out = await pipeline([
+    ...head,
     ...dates.flatMap((d): Cmd[] => [["HGETALL", K.day(d)], ["PFCOUNT", K.dayPlayers(d)]]),
   ]);
   const totals = hash(out[0]);
   const reached = hash(out[2]);
-  const milestones = hash(out[3]);
+  const legacy = hash(out[3]);
+  const concepts = hash(out[4]);
+  const modes = MODES.map((m, i): ModeStats => {
+    const base = 5 + i * 3;
+    const h = hash(out[base]);
+    const ms = hash(out[base + 2]);
+    return {
+      mode: m,
+      label: MODE_LABELS[m],
+      newGames: h.new ?? 0,
+      continued: h.continue ?? 0,
+      sessions: h.sessions ?? 0,
+      players: Number(out[base + 1]) || 0,
+      minutes: h.minutes ?? 0,
+      milestones: MILESTONES[m].map((x) => ({ ...x, count: ms[x.id] ?? 0 })),
+    };
+  });
+  const legacyLabels = new Map<string, string>();
+  for (const m of MODES) for (const x of MILESTONES[m]) if (!legacyLabels.has(x.id)) legacyLabels.set(x.id, x.label);
+  const dayBase = head.length;
   return {
     sessions: totals.sessions ?? 0,
     resumed: totals.resumed ?? 0,
     minutes: totals.minutes ?? 0,
     players: Number(out[1]) || 0,
+    sessionsV2: totals.sessions_v2 ?? 0,
+    picked: totals.picked ?? 0,
     reached: MINUTE_MARKS.map((m) => ({ mark: m, sessions: reached[String(m)] ?? 0 })),
-    milestones: MILESTONES.map((m) => ({ ...m, count: milestones[m.id] ?? 0 })),
+    modes,
+    concepts: CONCEPTS.map((c) => ({ ...c, count: concepts[c.id] ?? 0 })),
+    legacy: Array.from(legacyLabels).filter(([id]) => (legacy[id] ?? 0) > 0).map(([id, label]) => ({ id, label, count: legacy[id] })),
     days: dates.map((date, i) => {
-      const h = hash(out[4 + i * 2]);
-      return { date, sessions: h.sessions ?? 0, minutes: h.minutes ?? 0, players: Number(out[5 + i * 2]) || 0 };
+      const h = hash(out[dayBase + i * 2]);
+      return {
+        date,
+        sessions: h.sessions ?? 0,
+        minutes: h.minutes ?? 0,
+        players: Number(out[dayBase + 1 + i * 2]) || 0,
+        newGames: { agency: h.new_agency ?? 0, startup: h.new_startup ?? 0 },
+        modeMinutes: { agency: h.min_agency ?? 0, startup: h.min_startup ?? 0 },
+      };
     }),
   };
 }
