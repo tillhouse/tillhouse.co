@@ -18,7 +18,13 @@ export default function ServicesPage() {
         <SectionHeader
           title="Services"
           subtitle="NYC-based product leadership for founders in New York City, Manhattan, and beyond."
+          className="!mb-4"
         />
+        <div className="mb-12">
+          <a href="#contact" className="font-medium text-accent underline underline-offset-4">
+            Get in touch
+          </a>
+        </div>
 
         <AskOnView slug="services_missing" className="space-y-6">
           {services.map((service) => (
@@ -28,7 +34,7 @@ export default function ServicesPage() {
       </Section>
 
       {/* Contact Section */}
-      <Section background="gray" id="contact">
+      <Section background="gray" id="contact" className="scroll-mt-20">
         <AskOnView slug="pricing_clarity" className="max-w-2xl mx-auto">
           <SectionHeader
             title="Let's Talk"
