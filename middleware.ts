@@ -136,10 +136,21 @@ function gatePage(status: number, message?: string) {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, nofollow" />
 <title>Ship It! — private beta</title>
-<meta property="og:title" content="Ship It! — private beta" />
-<meta property="og:description" content="A 16-bit digital-agency sim by Tillhouse Ventures. Invite only for now." />
-<meta property="og:image" content="https://tillhouse.co/shipit/og.jpg" />
+<!-- Shared links unfurl from this page while the beta is gated: keep these in step with the game's index.html. -->
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Tillhouse Ventures" />
+<meta property="og:title" content="Ship It! — a free 16-bit game about building a startup" />
+<meta property="og:description" content="Run a startup or a digital agency from your garage to an empire. Find product-market fit, survive the board, try not to burn out. Plays in your browser. Private beta for now." />
+<meta property="og:url" content="https://tillhouse.co/shipit" />
+<meta property="og:image" content="https://tillhouse.co/shipit/og.jpg?v=2" />
+<meta property="og:image:type" content="image/jpeg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Ship It! pixel-art title over an isometric office full of desks: From garage to empire." />
 <meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Ship It! — a free 16-bit game about building a startup" />
+<meta name="twitter:description" content="Run a startup or a digital agency from your garage to an empire. Find product-market fit, survive the board, try not to burn out. Plays in your browser." />
+<meta name="twitter:image" content="https://tillhouse.co/shipit/og.jpg?v=2" />
 <link rel="icon" type="image/svg+xml" href="/shipit/favicon.svg" />
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>

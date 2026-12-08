@@ -124,6 +124,20 @@ function Body({ s }: { s: Stats }) {
         <ModeSection key={m.mode} m={m} concepts={m.mode === "startup" ? s.concepts : undefined} />
       ))}
 
+      <H2>Maker links and sharing</H2>
+      <Note>
+        Clicks on Share and on the links to Verdancy, AuthMonster and tillhouse.co, by where the game showed them. Shown as a
+        share of all players. Outbound links also carry utm_source=shipit, so the product sites can see these visits too.
+      </Note>
+      {s.promo.map((sp) => (
+        <div key={sp.spot} className="mt-4">
+          <div className="text-sm font-semibold text-gray-900">{sp.label}</div>
+          {sp.clicks.map((c) => (
+            <Bar key={c.target} label={c.label} count={c.count} of={s.players} />
+          ))}
+        </div>
+      ))}
+
       <H2>Last 14 days (UTC)</H2>
       <div className="overflow-x-auto">
         <table className="mt-4 w-full text-sm tabular-nums">
