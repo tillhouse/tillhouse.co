@@ -73,7 +73,7 @@ const RESUME_DATA = {
         {
           title: "Co-Founder & Managing Partner | Head of Product",
           company: "Moonfoot Labs",
-          website: "https://moonfootlabs.com/",
+          website: "https://moonfoot.co/",
           period: "Jan 2025 - Present",
           location: "Remote",
           description:

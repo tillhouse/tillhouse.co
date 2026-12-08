@@ -8,7 +8,7 @@
 //   beat   once a minute while the tab is visible (with the mode once one is picked)
 //   m      when the player reaches a milestone, with the mode it happened in
 //   promo  a click on a maker link or a Share button (spot: title, menu or
-//          end; target: verdancy, authmonster, tillhouse or share)
+//          end; target: verdancy, authmonster, moonfoot, tillhouse or share)
 // Each event bumps a few counters here; /shipit/stats reads them back. No names,
 // emails or IPs are stored: sessions and players are random IDs made in the browser.
 //
@@ -49,6 +49,7 @@ export const PROMO_TARGETS = [
   { id: "share", label: "Share" },
   { id: "verdancy", label: "Verdancy" },
   { id: "authmonster", label: "AuthMonster" },
+  { id: "moonfoot", label: "Moonfoot Labs" },
   { id: "tillhouse", label: "tillhouse.co" },
 ] as const;
 type PromoSpot = (typeof PROMO_SPOTS)[number]["id"];

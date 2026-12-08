@@ -120,7 +120,7 @@ export const projects: Project[] = [
     role: "Co-Founder & Managing Partner",
     image: "/images/projects/Moonfoot Labs/Moonfoot Labs Hero Image.png",
     technologies: ["AI", "LLM Systems", "Rapid Prototyping", "Product Strategy"],
-    link: "https://moonfootlabs.com",
+    link: "https://moonfoot.co",
     featured: false,
   },
   {

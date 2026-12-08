@@ -126,7 +126,7 @@ function Body({ s }: { s: Stats }) {
 
       <H2>Maker links and sharing</H2>
       <Note>
-        Clicks on Share and on the links to Verdancy, AuthMonster and tillhouse.co, by where the game showed them. Shown as a
+        Clicks on Share and on the links to Verdancy, AuthMonster, Moonfoot Labs and tillhouse.co, by where the game showed them. Shown as a
         share of all players. Outbound links also carry utm_source=shipit, so the product sites can see these visits too.
       </Note>
       {s.promo.map((sp) => (
