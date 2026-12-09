@@ -7,8 +7,10 @@
 //          (mode: agency or startup; new or continue; a new startup's concept)
 //   beat   once a minute while the tab is visible (with the mode once one is picked)
 //   m      when the player reaches a milestone, with the mode it happened in
+// 'start' and 'beat' also say where the game ran (src): this site, or a copy
+// uploaded to itch.io or Newgrounds, which posts here from its own domain.
 //   promo  a click on a maker link or a Share button (spot: title, menu or
-//          end; target: verdancy, authmonster, moonfoot, tillhouse or share)
+//          end; target: verdancy, authmonster, moonfoot, tillhouse, share or kofi)
 // Each event bumps a few counters here; /shipit/stats reads them back. No names,
 // emails or IPs are stored: sessions and players are random IDs made in the browser.
 //
@@ -51,11 +53,24 @@ export const PROMO_TARGETS = [
   { id: "authmonster", label: "AuthMonster" },
   { id: "moonfoot", label: "Moonfoot Labs" },
   { id: "tillhouse", label: "tillhouse.co" },
+  { id: "kofi", label: "Ko-fi (tip)" },
 ] as const;
 type PromoSpot = (typeof PROMO_SPOTS)[number]["id"];
 type PromoTarget = (typeof PROMO_TARGETS)[number]["id"];
 const PROMO_SPOT_IDS = new Set<string>(PROMO_SPOTS.map((x) => x.id));
 const PROMO_TARGET_IDS = new Set<string>(PROMO_TARGETS.map((x) => x.id));
+
+/** Where a copy of the game runs (ship-it src/telemetry.ts playSource). */
+export const SOURCES = [
+  { id: "site", label: "tillhouse.co" },
+  { id: "itch", label: "itch.io" },
+  { id: "newgrounds", label: "Newgrounds" },
+  { id: "other", label: "Elsewhere" },
+] as const;
+type Source = (typeof SOURCES)[number]["id"];
+const SOURCE_IDS = new Set<string>(SOURCES.map((x) => x.id));
+/** No source: a build from before sources were sent, which only ran on this site. An unknown one: elsewhere. */
+const sourceOf = (v: unknown): Source => (v === undefined ? "site" : typeof v === "string" && SOURCE_IDS.has(v) ? (v as Source) : "other");
 
 type Milestone = { id: string; label: string };
 
@@ -130,6 +145,8 @@ const K = {
   modeMilestones: (m: Mode) => `shipit:milestones:${m}`, // hash: milestone id -> count
   concepts: "shipit:concepts", // hash: concept id -> new startups
   promo: "shipit:promo", // hash: "<spot>:<target>" -> clicks
+  sources: "shipit:sources", // hash: "<src>:sessions" / "<src>:minutes"
+  sourcePlayers: (src: string) => `shipit:players:src:${src}`, // HyperLogLog
   day: (d: string) => `shipit:day:${d}`, // hash: sessions, minutes, new_<mode>, min_<mode>
   dayPlayers: (d: string) => `shipit:players:${d}`, // HyperLogLog
   beatLock: (sid: string) => `shipit:s:${sid}:lb`,
@@ -163,9 +180,9 @@ const ID = /^[A-Za-z0-9_-]{8,64}$/;
 const isMode = (v: unknown): v is Mode => v === "agency" || v === "startup";
 
 export type GameEvent =
-  | { t: "start"; sid: string; pid: string; resumed: boolean; v2: boolean }
+  | { t: "start"; sid: string; pid: string; resumed: boolean; v2: boolean; src: Source }
   | { t: "play"; sid: string; pid: string; mode: Mode; kind: "new" | "continue"; concept?: string }
-  | { t: "beat"; sid: string; mode?: Mode }
+  | { t: "beat"; sid: string; mode?: Mode; src: Source }
   | { t: "m"; sid: string; id: string; mode?: Mode }
   | { t: "promo"; sid: string; spot: PromoSpot; target: PromoTarget };
 
@@ -176,7 +193,7 @@ export function parseEvent(body: unknown): GameEvent | null {
   if (typeof b.sid !== "string" || !ID.test(b.sid)) return null;
   const mode = isMode(b.mode) ? b.mode : undefined;
   if (b.t === "start" && typeof b.pid === "string" && ID.test(b.pid)) {
-    return { t: "start", sid: b.sid, pid: b.pid, resumed: b.resumed === true, v2: b.v === 2 };
+    return { t: "start", sid: b.sid, pid: b.pid, resumed: b.resumed === true, v2: b.v === 2, src: sourceOf(b.src) };
   }
   if (b.t === "play" && mode && typeof b.pid === "string" && ID.test(b.pid) && (b.kind === "new" || b.kind === "continue")) {
     const concept = mode === "startup" && b.kind === "new" && typeof b.concept === "string" && CONCEPT_IDS.has(b.concept) ? b.concept : undefined;
@@ -185,7 +202,7 @@ export function parseEvent(body: unknown): GameEvent | null {
   if (b.t === "promo" && typeof b.spot === "string" && PROMO_SPOT_IDS.has(b.spot) && typeof b.target === "string" && PROMO_TARGET_IDS.has(b.target)) {
     return { t: "promo", sid: b.sid, spot: b.spot as PromoSpot, target: b.target as PromoTarget };
   }
-  if (b.t === "beat") return { t: "beat", sid: b.sid, ...(mode ? { mode } : {}) };
+  if (b.t === "beat") return { t: "beat", sid: b.sid, src: sourceOf(b.src), ...(mode ? { mode } : {}) };
   if (b.t === "m" && typeof b.id === "string") {
     // With a mode, the id must belong to that mode; without one (older builds), to either.
     const known = mode ? MILESTONE_IDS[mode].has(b.id) : MODES.some((m) => MILESTONE_IDS[m].has(b.id as string));
@@ -207,6 +224,7 @@ export async function record(e: GameEvent): Promise<void> {
       ["PFADD", K.dayPlayers(d), e.pid],
       ["EXPIRE", K.dayPlayers(d), DAY_TTL],
     ];
+    cmds.push(["HINCRBY", K.sources, `${e.src}:sessions`, 1], ["PFADD", K.sourcePlayers(e.src), e.pid]);
     if (e.resumed) cmds.push(["HINCRBY", K.totals, "resumed", 1]);
     if (e.v2) cmds.push(["HINCRBY", K.totals, "sessions_v2", 1]);
     await pipeline(cmds);
@@ -238,6 +256,7 @@ export async function record(e: GameEvent): Promise<void> {
       ["INCR", K.minutes(e.sid)],
       ["EXPIRE", K.minutes(e.sid), SESSION_TTL],
       ["HINCRBY", K.totals, "minutes", 1],
+      ["HINCRBY", K.sources, `${e.src}:minutes`, 1],
       ["HINCRBY", K.day(d), "minutes", 1],
       ["EXPIRE", K.day(d), DAY_TTL],
     ];
@@ -289,6 +308,8 @@ export interface Stats {
   reached: { mark: number; sessions: number }[];
   modes: ModeStats[];
   concepts: { id: string; label: string; count: number }[];
+  /** Sessions, players and minutes by where the game ran. */
+  sources: { id: string; label: string; sessions: number; players: number; minutes: number }[];
   /** Maker-link and Share clicks, by where they were shown. */
   promo: { spot: string; label: string; clicks: { target: string; label: string; count: number }[] }[];
   /** Milestones recorded before the game reported modes (all labels, both modes). */
@@ -315,6 +336,8 @@ export async function readStats(dayCount = 14): Promise<Stats> {
     ["HGETALL", K.concepts],
     ["HGETALL", K.promo],
     ...MODES.flatMap((m): Cmd[] => [["HGETALL", K.mode(m)], ["PFCOUNT", K.modePlayers(m)], ["HGETALL", K.modeMilestones(m)]]),
+    ["HGETALL", K.sources],
+    ...SOURCES.map((x): Cmd => ["PFCOUNT", K.sourcePlayers(x.id)]),
   ];
   const out = await pipeline([
     ...head,
@@ -342,6 +365,8 @@ export async function readStats(dayCount = 14): Promise<Stats> {
   });
   const legacyLabels = new Map<string, string>();
   for (const m of MODES) for (const x of MILESTONES[m]) if (!legacyLabels.has(x.id)) legacyLabels.set(x.id, x.label);
+  const srcBase = 6 + MODES.length * 3;
+  const srcHash = hash(out[srcBase]);
   const dayBase = head.length;
   return {
     sessions: totals.sessions ?? 0,
@@ -353,6 +378,13 @@ export async function readStats(dayCount = 14): Promise<Stats> {
     reached: MINUTE_MARKS.map((m) => ({ mark: m, sessions: reached[String(m)] ?? 0 })),
     modes,
     concepts: CONCEPTS.map((c) => ({ ...c, count: concepts[c.id] ?? 0 })),
+    sources: SOURCES.map((x, i) => ({
+      id: x.id,
+      label: x.label,
+      sessions: srcHash[`${x.id}:sessions`] ?? 0,
+      minutes: srcHash[`${x.id}:minutes`] ?? 0,
+      players: Number(out[srcBase + 1 + i]) || 0,
+    })),
     promo: PROMO_SPOTS.map((sp) => ({
       spot: sp.id,
       label: sp.label,

@@ -97,6 +97,17 @@ function Body({ s }: { s: Stats }) {
         <Tile label="Avg per session" value={`${avg} min`} />
       </div>
 
+      <H2>Where people play</H2>
+      <Note>
+        This site, or a copy uploaded to itch.io or Newgrounds (those post their events here). Counted since the game started
+        reporting it; earlier sessions all count as this site.
+      </Note>
+      <div className="mt-4">
+        {s.sources.map((x) => (
+          <Bar key={x.id} label={`${x.label}: ${x.players} players, ${x.minutes} min`} count={x.sessions} of={s.sources.reduce((a, y) => a + y.sessions, 0)} />
+        ))}
+      </div>
+
       <H2>Which mode people play</H2>
       <Note>
         Sessions that picked each mode on the title screen (a session can play both), and where the play time went. Minutes
@@ -126,7 +137,7 @@ function Body({ s }: { s: Stats }) {
 
       <H2>Maker links and sharing</H2>
       <Note>
-        Clicks on Share and on the links to Verdancy, AuthMonster, Moonfoot Labs and tillhouse.co, by where the game showed them. Shown as a
+        Clicks on Share, the Ko-fi tip link and the links to Verdancy, AuthMonster, Moonfoot Labs and tillhouse.co, by where the game showed them. Shown as a
         share of all players. Outbound links also carry utm_source=shipit, so the product sites can see these visits too.
       </Note>
       {s.promo.map((sp) => (

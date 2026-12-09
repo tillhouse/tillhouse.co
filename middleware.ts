@@ -11,8 +11,9 @@ import { NextRequest, NextResponse } from "next/server";
 //   The two pages load Vercel Web Analytics on their own URLs, so the dashboard
 //   counts who reached the password page (/shipit/unlock) separately from who
 //   got into the game (/shipit). Invite links skip the password page.
-// - /shipit/api/event (play-time tracking) sits behind the same password, so
-//   only players who got in can send events.
+// - /shipit/api/event (play-time tracking) is open: copies of the game on
+//   itch.io and Newgrounds post their events here too. It only accepts the
+//   small events lib/shipitStats.ts knows and stores counters, nothing else.
 // - /shipit/stats is for the owner only: open /shipit/stats?key=<SHIPIT_STATS_KEY>
 //   once and a cookie keeps you in. Anyone else gets a 404.
 // - Everything under /shipit is sent with X-Robots-Tag: noindex.
@@ -21,7 +22,7 @@ import { NextRequest, NextResponse } from "next/server";
 // To launch publicly: delete this file (or remove /shipit from the matcher).
 
 const COOKIE = "shipit_access";
-const PUBLIC_FILES = new Set(["/shipit/og.jpg", "/shipit/favicon.svg"]);
+const PUBLIC_FILES = new Set(["/shipit/og.jpg", "/shipit/favicon.svg", "/shipit/api/event"]);
 const NOINDEX = { "X-Robots-Tag": "noindex, nofollow" };
 const UNLOCK = "/shipit/unlock";
 const STATS = "/shipit/stats";
