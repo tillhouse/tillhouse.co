@@ -9,8 +9,8 @@
 //   m      when the player reaches a milestone, with the mode it happened in
 // 'start' and 'beat' also say where the game ran (src): this site, or a copy
 // uploaded to itch.io or Newgrounds, which posts here from its own domain.
-//   promo  a click on a maker link or a Share button (spot: title, menu or
-//          end; target: verdancy, authmonster, moonfoot, tillhouse, share or kofi)
+//   promo  a click on a maker link or a Share button (spot: title, menu,
+//          end or watermark; target: verdancy, authmonster, moonfoot, tillhouse, share or kofi)
 // Each event bumps a few counters here; /shipit/stats reads them back. No names,
 // emails or IPs are stored: sessions and players are random IDs made in the browser.
 //
@@ -46,6 +46,7 @@ export const PROMO_SPOTS = [
   { id: "title", label: "Title screen (returning players)" },
   { id: "menu", label: "Pause menu" },
   { id: "end", label: "Ending / game over" },
+  { id: "watermark", label: "Corner watermark" },
 ] as const;
 export const PROMO_TARGETS = [
   { id: "share", label: "Share" },
