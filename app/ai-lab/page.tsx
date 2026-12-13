@@ -14,12 +14,14 @@ import { TrackLinkClicks } from "@/components/feedback/TrackLinkClicks";
 import { TrackOnView } from "@/components/feedback/TrackOnView";
 import { aiLabProjects, inProduction } from "@/data/aiLab";
 import { ArrowUpRight, ExternalLink, Github, Lightbulb } from "lucide-react";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "AI Lab | Jeremy Tillman",
   description:
     "How Jeremy Tillman builds: the AI-native workflow, tools, and experiments behind his products, from Cursor and Claude Code to in-app user research with Verdancy.",
-};
+  path: "/ai-lab",
+});
 
 const statusColors = {
   Live: "bg-green-100 text-green-800",
@@ -34,6 +36,7 @@ export default function AILabPage() {
       <Section className="pt-32" padding="md">
         <TrackOnView event="ai_lab_viewed" options={{ threshold: 0 }}>
           <SectionHeader
+            as="h1"
             title="AI Lab"
             subtitle="How I build. I lead product and still ship code. This page shows the workflow, tools, and experiments behind the products on my Work page, including this site."
           />

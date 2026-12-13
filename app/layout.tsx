@@ -7,6 +7,7 @@ import { Nav } from "@/components/Nav";
 import { Footer } from "@/components/Footer";
 import { EightBitProvider } from "@/components/EightBitProvider";
 import { VerdancyClientProvider } from "@/components/VerdancyClientProvider";
+import { SITE_URL } from "@/lib/seo";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -25,7 +26,7 @@ const personJsonLd = {
   "@context": "https://schema.org",
   "@type": "Person",
   name: "Jeremy Tillman",
-  url: "https://tillhouse.co",
+  url: SITE_URL,
   jobTitle: "Product Executive",
   address: {
     "@type": "PostalAddress",
@@ -40,6 +41,7 @@ const personJsonLd = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Jeremy Tillman | NYC Product Executive & AI-Native Leadership",
   description:
     "NYC-based product executive helping startups build and scale AI-native and privacy-focused products. Fractional, interim, and full-time leadership.",
@@ -54,30 +56,6 @@ export const metadata: Metadata = {
   icons: {
     icon: "/images/logos/Logo Files/Favicons/Favicon -Rocket_Transparent.png",
     apple: "/images/logos/Logo Files/Favicons/Favicon -Rocket_Transparent.png",
-  },
-  openGraph: {
-    title: "Jeremy Tillman | NYC Product Executive & AI-Native Leadership",
-    description:
-      "NYC-based product executive helping startups build, ship, and scale AI-native products.",
-    url: "https://tillhouse.co",
-    siteName: "Tillhouse",
-    locale: "en_US",
-    type: "website",
-    images: [
-      {
-        url: "https://tillhouse.co/images/headshots/Tillman-00654-Edit.jpg",
-        width: 1200,
-        height: 800,
-        alt: "Jeremy Tillman - NYC Product Executive",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Jeremy Tillman | NYC Product Executive & AI-Native Leadership",
-    description:
-      "NYC-based product executive helping startups build, ship, and scale AI-native products.",
-    images: ["https://tillhouse.co/images/headshots/Tillman-00654-Edit.jpg"],
   },
   robots: {
     index: true,

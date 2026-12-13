@@ -43,6 +43,8 @@ interface SectionHeaderProps {
   title: string;
   subtitle?: string;
   centered?: boolean;
+  /** Use "h1" when this is the page's main heading. Looks the same either way. */
+  as?: "h1" | "h2";
   className?: string;
 }
 
@@ -50,11 +52,12 @@ export function SectionHeader({
   title,
   subtitle,
   centered = false,
+  as: Heading = "h2",
   className = "",
 }: SectionHeaderProps) {
   return (
     <div className={`mb-12 ${centered ? "text-center" : ""} ${className}`}>
-      <h2 className="text-3xl md:text-4xl font-bold text-gray-900">{title}</h2>
+      <Heading className="text-3xl md:text-4xl font-bold text-gray-900">{title}</Heading>
       {subtitle && (
         <p className={`mt-4 text-lg text-gray-600 max-w-2xl ${centered ? "mx-auto" : ""}`}>
           {subtitle}

@@ -5,18 +5,21 @@ import { ContactForm } from "@/components/ContactForm";
 import { AskOnView } from "@/components/feedback/AskOnView";
 import { TrackOnView } from "@/components/feedback/TrackOnView";
 import { services } from "@/data/services";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Services | Jeremy Tillman | NYC Product Leadership",
   description:
     "NYC-based fractional, interim, and full-time product leadership for startups. Advisory, coaching, and hands-on execution to ship better products.",
-};
+  path: "/services",
+});
 
 export default function ServicesPage() {
   return (
     <>
       <Section className="pt-32">
         <SectionHeader
+          as="h1"
           title="Services"
           subtitle="NYC-based product leadership for founders in New York City, Manhattan, and beyond."
           className="!mb-4"

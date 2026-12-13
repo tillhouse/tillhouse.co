@@ -1,13 +1,33 @@
+import fs from "fs";
+import path from "path";
 import { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 import { Section } from "@/components/Section";
 import { Button } from "@/components/Button";
 import { ImageCarousel } from "@/components/ImageCarousel";
 import { projects } from "@/data/projects";
 import { getCaseStudyContent } from "@/lib/caseStudies";
+import { pageMetadata } from "@/lib/seo";
 import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
+
+// The project title is the page's h1, so a case study's own title is an h2.
+// These classes keep the size and spacing the typography plugin gives an h1.
+const caseStudyComponents: Components = {
+  h1: ({ children }) => (
+    <h2 className="!text-3xl !font-extrabold !mt-0 !mb-[0.8333em]">
+      {children}
+    </h2>
+  ),
+};
+
+// 1200x630 link preview for a project. Without one, the page uses the headshot.
+function previewImage(slug: string, alt: string) {
+  const url = `/images/previews/${slug}.jpg`;
+  if (!fs.existsSync(path.join(process.cwd(), "public", url))) return undefined;
+  return { url, width: 1200, height: 630, alt };
+}
 
 interface Props {
   params: { slug: string };
@@ -28,10 +48,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     };
   }
 
-  return {
+  return pageMetadata({
     title: `${project.title} | Work | Jeremy Tillman`,
     description: project.metaDescription ?? project.description,
-  };
+    path: `/work/${project.slug}`,
+    image: previewImage(project.slug, project.title),
+  });
 }
 
 export default function ProjectPage({ params }: Props) {
@@ -142,7 +164,9 @@ export default function ProjectPage({ params }: Props) {
         <div className="max-w-3xl">
           {caseStudyContent ? (
             <article className="prose prose-gray prose-lg max-w-none prose-headings:text-gray-900 prose-h1:text-3xl prose-h2:text-2xl prose-h2:mt-8 prose-h2:mb-4 prose-p:text-gray-600 prose-li:text-gray-600 prose-strong:text-gray-900 prose-hr:my-8">
-              <ReactMarkdown>{caseStudyContent}</ReactMarkdown>
+              <ReactMarkdown components={caseStudyComponents}>
+                {caseStudyContent}
+              </ReactMarkdown>
             </article>
           ) : (
             <>

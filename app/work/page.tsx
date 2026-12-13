@@ -3,17 +3,20 @@ import { Section, SectionHeader } from "@/components/Section";
 import { ProjectCard } from "@/components/ProjectCard";
 import { AskOnView } from "@/components/feedback/AskOnView";
 import { projects } from "@/data/projects";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Work | Jeremy Tillman",
   description:
     "Portfolio of products built and scaled across privacy tech, AI-native tools, and SaaS. Real outcomes and shipped work.",
-};
+  path: "/work",
+});
 
 export default function WorkPage() {
   return (
     <Section className="pt-32">
       <SectionHeader
+        as="h1"
         title="Work"
         subtitle="This is a curated selection of products and platforms I've helped build, launch, and scale. Rather than abstract case studies, the focus here is on real products, real decisions, and real outcomes."
       />

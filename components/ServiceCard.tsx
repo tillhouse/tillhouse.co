@@ -68,58 +68,57 @@ export function ServiceCard({ service }: ServiceCardProps) {
         </div>
       </button>
 
-      {isExpanded && (
-        <div className="px-6 pb-6 border-t border-gray-100">
-          <div className="pt-4 space-y-4">
+      {/* Always in the page, so search engines can read it while it's closed. */}
+      <div hidden={!isExpanded} className="px-6 pb-6 border-t border-gray-100">
+        <div className="pt-4 space-y-4">
+          <div>
+            <h4 className="text-sm font-medium text-gray-900">
+              When it makes sense
+            </h4>
+            <p className="mt-1 text-sm text-gray-600">
+              {service.whenItMakesSense}
+            </p>
+          </div>
+          <div>
+            <h4 className="text-sm font-medium text-gray-900">
+              Typical engagement
+            </h4>
+            <p className="mt-1 text-sm text-gray-600">{service.engagement}</p>
+          </div>
+          {service.pricing && (
             <div>
-              <h4 className="text-sm font-medium text-gray-900">
-                When it makes sense
-              </h4>
-              <p className="mt-1 text-sm text-gray-600">
-                {service.whenItMakesSense}
-              </p>
+              <h4 className="text-sm font-medium text-gray-900">Pricing</h4>
+              <p className="mt-1 text-sm text-gray-600">{service.pricing}</p>
+              {service.pricingSource && (
+                <a
+                  href={service.pricingSource.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 inline-block text-xs text-gray-500 underline hover:text-accent"
+                >
+                  {service.pricingSource.label}
+                </a>
+              )}
             </div>
-            <div>
-              <h4 className="text-sm font-medium text-gray-900">
-                Typical engagement
-              </h4>
-              <p className="mt-1 text-sm text-gray-600">{service.engagement}</p>
-            </div>
-            {service.pricing && (
-              <div>
-                <h4 className="text-sm font-medium text-gray-900">Pricing</h4>
-                <p className="mt-1 text-sm text-gray-600">{service.pricing}</p>
-                {service.pricingSource && (
-                  <a
-                    href={service.pricingSource.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-1 inline-block text-xs text-gray-500 underline hover:text-accent"
-                  >
-                    {service.pricingSource.label}
-                  </a>
-                )}
-              </div>
-            )}
-            <div>
-              <h4 className="text-sm font-medium text-gray-900">
-                What&apos;s included
-              </h4>
-              <ul className="mt-2 space-y-1">
-                {service.included.map((item, index) => (
-                  <li
-                    key={index}
-                    className="text-sm text-gray-600 flex items-start gap-2"
-                  >
-                    <span className="text-accent mt-1">•</span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
+          )}
+          <div>
+            <h4 className="text-sm font-medium text-gray-900">
+              What&apos;s included
+            </h4>
+            <ul className="mt-2 space-y-1">
+              {service.included.map((item, index) => (
+                <li
+                  key={index}
+                  className="text-sm text-gray-600 flex items-start gap-2"
+                >
+                  <span className="text-accent mt-1">•</span>
+                  {item}
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }

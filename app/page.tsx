@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Section, SectionHeader } from "@/components/Section";
 import { Button } from "@/components/Button";
 import { ProjectCard } from "@/components/ProjectCard";
@@ -8,7 +9,15 @@ import { AskFollowUp } from "@/components/feedback/AskFollowUp";
 import { TrackLinkClicks } from "@/components/feedback/TrackLinkClicks";
 import { TrackOnView } from "@/components/feedback/TrackOnView";
 import { featuredProjects } from "@/data/projects";
+import { pageMetadata } from "@/lib/seo";
 import { Users, MessageSquare, Briefcase, ArrowRight } from "lucide-react";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Jeremy Tillman | NYC Product Executive & AI-Native Leadership",
+  description:
+    "NYC-based product executive helping startups build and scale AI-native and privacy-focused products. Fractional, interim, and full-time leadership.",
+  path: "/",
+});
 
 const services = [
   {

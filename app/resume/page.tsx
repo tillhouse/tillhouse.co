@@ -13,12 +13,14 @@ import {
   MessageSquare,
   ExternalLink,
 } from "lucide-react";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Resume | Jeremy Tillman",
   description:
     "View Jeremy Tillman’s resume. Product executive, startup operator, and AI-native product builder: Head of Product at Analog, co-founder of Moonfoot Labs, former President of Ghostery.",
-};
+  path: "/resume",
+});
 
 const contactLinks = [
   {

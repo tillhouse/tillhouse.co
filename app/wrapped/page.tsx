@@ -1,16 +1,19 @@
 import { Metadata } from "next";
 import { Section, SectionHeader } from "@/components/Section";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "2025 Wrapped | Jeremy Tillman",
   description:
     "2025 Wrapped: a visual recap of the year’s highlights, milestones, and the work behind the scenes.",
-};
+  path: "/wrapped",
+});
 
 export default function WrappedPage() {
   return (
     <Section className="pt-32">
       <SectionHeader
+        as="h1"
         title="2025 Wrapped"
         subtitle="A Gamma summary of the year — highlights, milestones, and the work behind the scenes."
       />

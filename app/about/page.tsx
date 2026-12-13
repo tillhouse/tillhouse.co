@@ -3,12 +3,14 @@ import { Section, SectionHeader } from "@/components/Section";
 import { Button } from "@/components/Button";
 import { HeadshotImage } from "@/components/HeadshotImage";
 import { ArrowRight } from "lucide-react";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "About | Jeremy Tillman | NYC Product Executive",
   description:
     "Learn about Jeremy Tillman — NYC-based product executive, Head of Product at Analog, AI-native builder, and startup advisor focused on growth and product strategy.",
-};
+  path: "/about",
+});
 
 const philosophy = [
   {
