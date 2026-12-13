@@ -3,7 +3,7 @@ import { projects } from "@/data/projects";
 import { hasCaseStudy } from "@/lib/caseStudies";
 import { SITE_URL } from "@/lib/seo";
 
-const pages = ["/", "/work", "/services", "/ai-lab", "/about", "/resume"];
+const pages = ["/", "/work", "/services", "/ai-lab", "/about", "/resume", "/shipit"];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   // Projects without a written case study only show placeholder text.

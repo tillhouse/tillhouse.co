@@ -227,8 +227,8 @@ export default async function ShipItStats() {
       <div className="max-w-4xl">
         <h1 className="text-3xl font-bold text-gray-900">Ship It! stats</h1>
         <p className="mt-2 text-gray-600">
-          Play time and progress from the beta at /shipit, split by Agency and Startup Mode. Page views and visitors
-          (including the password page) are in Vercel Analytics. Sessions with test mode on aren&apos;t counted.
+          Play time and progress from /shipit, split by Agency and Startup Mode. Page views and visitors
+          are in Vercel Analytics. Sessions with test mode on aren&apos;t counted.
         </p>
         <div className="mt-10">
           {!storeConfigured && (

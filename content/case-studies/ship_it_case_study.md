@@ -2,7 +2,7 @@
 
 **Role:** Creator, designer and builder  
 **Company:** Tillhouse Ventures  
-**Status:** Private beta  
+**Status:** Live, free to play at tillhouse.co/shipit  
 **Built:** November 21–23, 2026
 
 ## Overview
@@ -37,7 +37,7 @@ A few decisions mattered most:
 - **TypeScript** and **Vite**
 - **Web Audio API** for generative music and sound effects
 - **Vitest** for 86 tests covering determinism, saves, the economy, content and the palette
-- **Next.js on Vercel** to host the private beta at tillhouse.co/shipit
+- **Next.js on Vercel** to host the game at tillhouse.co/shipit
 - About 12,000 lines of TypeScript and 4,900 lines of content JSON
 
 ## The trailer and screenshots
