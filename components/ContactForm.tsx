@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type Ref } from "react";
+import { useTrackOnView, useVerdancy } from "@verdancy/sdk/react";
 import { Button } from "@/components/Button";
 import { Send, CheckCircle, AlertCircle } from "lucide-react";
 
@@ -16,7 +17,19 @@ interface FormStatus {
   message?: string;
 }
 
-export function ContactForm() {
+interface ContactFormProps {
+  /** Verdancy event slugs. Leave out to track nothing. */
+  viewedEvent?: string;
+  submittedEvent?: string;
+}
+
+export function ContactForm({ viewedEvent, submittedEvent }: ContactFormProps) {
+  const { track } = useVerdancy();
+  // Same React 18 ref cast as AskOnView. An empty slug tracks nothing.
+  const formRef = useTrackOnView<HTMLFormElement>(
+    viewedEvent ?? ""
+  ) as Ref<HTMLFormElement>;
+
   const [formData, setFormData] = useState<FormData>({
     name: "",
     email: "",
@@ -59,6 +72,7 @@ export function ContactForm() {
           message: "Thanks for reaching out! I'll get back to you soon.",
         });
         setFormData({ name: "", email: "", company: "", message: "" });
+        if (submittedEvent) track(submittedEvent);
       } else {
         throw new Error(result.message || "Something went wrong");
       }
@@ -87,7 +101,7 @@ export function ContactForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form ref={formRef} onSubmit={handleSubmit} className="space-y-6">
       {status.type === "error" && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
           <AlertCircle size={20} className="text-red-500 flex-shrink-0 mt-0.5" />

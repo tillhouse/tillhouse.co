@@ -41,7 +41,10 @@ export default function ServicesPage() {
             subtitle="Send a message and I'll get back to you."
             centered
           />
-          <ContactForm />
+          <ContactForm
+            viewedEvent="contact_form_viewed"
+            submittedEvent="contact_submitted"
+          />
         </AskOnView>
       </Section>
     </>
