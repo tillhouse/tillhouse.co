@@ -3,6 +3,7 @@ import { Section, SectionHeader } from "@/components/Section";
 import { ServiceCard } from "@/components/ServiceCard";
 import { ContactForm } from "@/components/ContactForm";
 import { AskOnView } from "@/components/feedback/AskOnView";
+import { TrackOnView } from "@/components/feedback/TrackOnView";
 import { services } from "@/data/services";
 
 export const metadata: Metadata = {
@@ -26,11 +27,13 @@ export default function ServicesPage() {
           </a>
         </div>
 
-        <AskOnView slug="services_missing" className="space-y-6">
-          {services.map((service) => (
-            <ServiceCard key={service.title} service={service} />
-          ))}
-        </AskOnView>
+        <TrackOnView event="services_list_viewed">
+          <AskOnView slug="services_missing" className="space-y-6">
+            {services.map((service) => (
+              <ServiceCard key={service.title} service={service} />
+            ))}
+          </AskOnView>
+        </TrackOnView>
         {/* Asked once the prices have been seen, before the contact form. */}
         <AskOnView slug="pricing_clarity" options={{ threshold: 0 }} className="h-px">
           {null}

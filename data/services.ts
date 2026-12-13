@@ -8,12 +8,15 @@ export interface Service {
   priceSummary?: string;
   pricingSource?: { label: string; url: string };
   included: string[];
+  /** Verdancy event reported when a visitor opens the card. */
+  openedEvent?: string;
 }
 
 export const services: Service[] = [
   {
     title: "Full-Time Roles",
     iconName: "Briefcase",
+    openedEvent: "fulltime_card_opened",
     whoFor: "Companies looking to make a long-term investment in product leadership",
     whenItMakesSense:
       "I'm open to full-time roles where product is central to the company's strategy and success.",
@@ -36,6 +39,7 @@ export const services: Service[] = [
   {
     title: "Fractional or Interim Product Leadership",
     iconName: "Users",
+    openedEvent: "advisory_card_opened",
     whoFor: "Startups that need senior product leadership but aren't ready for a full-time executive hire",
     whenItMakesSense:
       "I embed directly with your team, take ownership of product direction and execution, and help establish durable product practices.",
@@ -54,6 +58,7 @@ export const services: Service[] = [
   {
     title: "Advisory & Coaching",
     iconName: "MessageSquare",
+    openedEvent: "advisory_card_opened",
     whoFor: "Founders or product leaders who want a strategic sounding board",
     whenItMakesSense:
       "This work is focused on decision-making, prioritization, AI adoption, and navigating complexity — not day-to-day execution.",

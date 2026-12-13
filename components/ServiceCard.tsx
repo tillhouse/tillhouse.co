@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useVerdancy } from "@verdancy/sdk/react";
 import { ChevronDown, ChevronUp, Users, MessageSquare, Briefcase, LucideIcon } from "lucide-react";
 
 export interface Service {
@@ -13,6 +14,8 @@ export interface Service {
   priceSummary?: string;
   pricingSource?: { label: string; url: string };
   included: string[];
+  /** Verdancy event reported when a visitor opens the card. */
+  openedEvent?: string;
 }
 
 const iconMap: Record<string, LucideIcon> = {
@@ -27,12 +30,18 @@ interface ServiceCardProps {
 
 export function ServiceCard({ service }: ServiceCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const { track } = useVerdancy();
   const Icon = iconMap[service.iconName];
+
+  const handleToggle = () => {
+    if (!isExpanded && service.openedEvent) track(service.openedEvent);
+    setIsExpanded(!isExpanded);
+  };
 
   return (
     <div className="bg-white border border-gray-200 rounded-lg overflow-hidden hover:shadow-md transition-shadow">
       <button
-        onClick={() => setIsExpanded(!isExpanded)}
+        onClick={handleToggle}
         className="w-full p-6 text-left flex items-start gap-4"
         aria-expanded={isExpanded}
       >

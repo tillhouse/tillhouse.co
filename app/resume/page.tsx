@@ -4,6 +4,8 @@ import { ContactForm } from "@/components/ContactForm";
 import { Button } from "@/components/Button";
 import { InteractiveResume } from "@/components/InteractiveResume";
 import { AskOnView } from "@/components/feedback/AskOnView";
+import { TrackLinkClicks } from "@/components/feedback/TrackLinkClicks";
+import { TrackOnView } from "@/components/feedback/TrackOnView";
 import {
   Download,
   Linkedin,
@@ -42,11 +44,15 @@ const contactLinks = [
 export default function ResumePage() {
   return (
     <>
+      <TrackLinkClicks event="resume_pdf_opened" selector='a[href="/resume.pdf"]' />
+      <TrackLinkClicks event="resume_services_clicked" selector='a[href^="/services"]' />
       <Section className="pt-32">
-        <SectionHeader
-          title="Resume"
-          subtitle="Explore my experience below, or access the full interactive version with AI chat."
-        />
+        <TrackOnView event="resume_viewed" options={{ threshold: 0 }}>
+          <SectionHeader
+            title="Resume"
+            subtitle="Explore my experience below, or access the full interactive version with AI chat."
+          />
+        </TrackOnView>
 
         {/* CTA Buttons */}
         <div className="flex flex-col sm:flex-row gap-4 mb-8">
