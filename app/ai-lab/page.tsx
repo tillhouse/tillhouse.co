@@ -10,6 +10,8 @@ import {
   ContributionHeatmap,
   GitHubStats,
 } from "@/components/ai-lab/GitHubActivity";
+import { TrackLinkClicks } from "@/components/feedback/TrackLinkClicks";
+import { TrackOnView } from "@/components/feedback/TrackOnView";
 import { aiLabProjects, inProduction } from "@/data/aiLab";
 import { ArrowUpRight, ExternalLink, Github, Lightbulb } from "lucide-react";
 
@@ -28,11 +30,14 @@ const statusColors = {
 export default function AILabPage() {
   return (
     <>
+      <TrackLinkClicks event="ai_lab_services_clicked" selector="#advisory-pitch a" />
       <Section className="pt-32" padding="md">
-        <SectionHeader
-          title="AI Lab"
-          subtitle="How I build. I lead product and still ship code. This page shows the workflow, tools, and experiments behind the products on my Work page, including this site."
-        />
+        <TrackOnView event="ai_lab_viewed" options={{ threshold: 0 }}>
+          <SectionHeader
+            title="AI Lab"
+            subtitle="How I build. I lead product and still ship code. This page shows the workflow, tools, and experiments behind the products on my Work page, including this site."
+          />
+        </TrackOnView>
 
         {/* GitHub activity */}
         <h3 className="text-xl font-semibold text-gray-900">
@@ -230,14 +235,16 @@ export default function AILabPage() {
             </Link>
           ))}
         </div>
-        <p className="mt-12 text-center text-gray-600">
-          Want your team working this way? Helping teams adopt AI-native
-          workflows is part of my{" "}
-          <Link href="/services" className="text-accent font-medium hover:underline">
-            advisory work
-          </Link>
-          .
-        </p>
+        <TrackOnView event="ai_lab_pitch_viewed" id="advisory-pitch">
+          <p className="mt-12 text-center text-gray-600">
+            Want your team working this way? Helping teams adopt AI-native
+            workflows is part of my{" "}
+            <Link href="/services" className="text-accent font-medium hover:underline">
+              advisory work
+            </Link>
+            .
+          </p>
+        </TrackOnView>
       </Section>
     </>
   );

@@ -5,6 +5,8 @@ import { HeadshotImage } from "@/components/HeadshotImage";
 import { AskAfterDelay } from "@/components/feedback/AskAfterDelay";
 import { AskOnExitIntent } from "@/components/feedback/AskOnExitIntent";
 import { AskFollowUp } from "@/components/feedback/AskFollowUp";
+import { TrackLinkClicks } from "@/components/feedback/TrackLinkClicks";
+import { TrackOnView } from "@/components/feedback/TrackOnView";
 import { featuredProjects } from "@/data/projects";
 import { Users, MessageSquare, Briefcase, ArrowRight } from "lucide-react";
 
@@ -47,11 +49,12 @@ export default function Home() {
         skipChoices={["Nothing pressing right now"]}
       />
       <AskOnExitIntent slug="homepage_exit" />
+      <TrackLinkClicks event="home_services_clicked" selector='a[href^="/services"]' />
 
       {/* Hero Section */}
       <Section padding="xl" className="pt-32">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-          <div className="max-w-xl">
+          <TrackOnView event="home_viewed" options={{ threshold: 0 }} className="max-w-xl">
             <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-gray-900 leading-tight text-balance">
               AI-native product leadership for startups building what&apos;s next
             </h1>
@@ -70,7 +73,7 @@ export default function Home() {
                 View my work
               </Button>
             </div>
-          </div>
+          </TrackOnView>
           <div className="relative h-72 sm:h-80 lg:h-[500px] rounded-2xl overflow-hidden shadow-2xl">
             <HeadshotImage
               src="/images/headshots/Tillman-00654-Edit.jpg"
