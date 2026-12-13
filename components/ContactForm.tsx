@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type Ref } from "react";
+import { useEffect, useState, type Ref } from "react";
 import { useTrackOnView, useVerdancy } from "@verdancy/sdk/react";
 import { Button } from "@/components/Button";
 import { Send, CheckCircle, AlertCircle } from "lucide-react";
@@ -24,11 +24,37 @@ interface ContactFormProps {
 }
 
 export function ContactForm({ viewedEvent, submittedEvent }: ContactFormProps) {
-  const { track } = useVerdancy();
-  // Same React 18 ref cast as AskOnView. An empty slug tracks nothing.
-  const formRef = useTrackOnView<HTMLFormElement>(
-    viewedEvent ?? ""
-  ) as Ref<HTMLFormElement>;
+  const { close, track, widget } = useVerdancy();
+  // An empty slug tracks nothing.
+  const formRef = useTrackOnView<HTMLFormElement>(viewedEvent ?? "");
+
+  // Question cards cover the form on phones, so put them away once it's in
+  // view. Waiting questions stay available from the leaf.
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form || !widget) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        // Leave the card up if they've started an answer. Focus can't tell us:
+        // the widget focuses its own text box when a question opens.
+        const fields = widget.shadowRoot?.querySelectorAll<
+          HTMLInputElement | HTMLTextAreaElement
+        >("textarea, input");
+        const answering = Array.from(fields ?? []).some((field) =>
+          field instanceof HTMLInputElement ? field.checked : field.value.trim()
+        );
+        if (answering) return;
+        close();
+        // Closing the intro opens the next question; this stops that.
+        close();
+      },
+      { threshold: 0.5 }
+    );
+    observer.observe(form);
+    return () => observer.disconnect();
+  }, [close, formRef, widget]);
 
   const [formData, setFormData] = useState<FormData>({
     name: "",
@@ -101,7 +127,12 @@ export function ContactForm({ viewedEvent, submittedEvent }: ContactFormProps) {
   }
 
   return (
-    <form ref={formRef} onSubmit={handleSubmit} className="space-y-6">
+    <form
+      // Same React 18 ref cast as AskOnView.
+      ref={formRef as Ref<HTMLFormElement>}
+      onSubmit={handleSubmit}
+      className="space-y-6"
+    >
       {status.type === "error" && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
           <AlertCircle size={20} className="text-red-500 flex-shrink-0 mt-0.5" />

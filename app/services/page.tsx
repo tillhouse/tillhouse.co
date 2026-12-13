@@ -31,11 +31,15 @@ export default function ServicesPage() {
             <ServiceCard key={service.title} service={service} />
           ))}
         </AskOnView>
+        {/* Asked once the prices have been seen, before the contact form. */}
+        <AskOnView slug="pricing_clarity" options={{ threshold: 0 }} className="h-px">
+          {null}
+        </AskOnView>
       </Section>
 
       {/* Contact Section */}
       <Section background="gray" id="contact" className="scroll-mt-20">
-        <AskOnView slug="pricing_clarity" className="max-w-2xl mx-auto">
+        <div className="max-w-2xl mx-auto">
           <SectionHeader
             title="Let's Talk"
             subtitle="Send a message and I'll get back to you."
@@ -45,7 +49,7 @@ export default function ServicesPage() {
             viewedEvent="contact_form_viewed"
             submittedEvent="contact_submitted"
           />
-        </AskOnView>
+        </div>
       </Section>
     </>
   );
