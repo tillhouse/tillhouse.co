@@ -11,11 +11,24 @@ export interface AILabProject {
   /** One line on what the experiment taught. Rendered only when present. */
   lesson?: string;
   demoUrl?: string;
+  /** Link text for `demoUrl`. Default: "Demo". */
+  demoLabel?: string;
   githubUrl?: string;
   image?: string;
 }
 
 export const aiLabProjects: AILabProject[] = [
+  {
+    slug: "ship-it",
+    title: "Ship It!",
+    description:
+      "A free 16-bit browser game about building a startup, or a digital agency, from your garage.",
+    tools: ["Claude Code", "Phaser 3", "TypeScript"],
+    status: "Live",
+    demoUrl: "/shipit",
+    demoLabel: "Play",
+    image: "/shipit/og.jpg",
+  },
   {
     slug: "icarus-lens",
     title: "Icarus Lens",

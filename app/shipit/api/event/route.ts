@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parseEvent, record } from "@/lib/shipitStats";
 
-// Ship It! engagement events (see lib/shipitStats.ts). It lives under /shipit,
-// so middleware.ts only lets in browsers that got past the beta password.
+// Ship It! engagement events (see lib/shipitStats.ts). Open to anyone: the game
+// here and its copies on itch.io and Newgrounds all post to it.
 
 export const dynamic = "force-dynamic";
 

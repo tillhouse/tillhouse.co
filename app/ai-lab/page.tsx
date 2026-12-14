@@ -189,7 +189,7 @@ export default function AILabPage() {
                         className="inline-flex items-center text-accent hover:text-accent/80 font-medium text-sm transition-colors"
                       >
                         <ExternalLink size={16} className="mr-1" />
-                        Demo
+                        {project.demoLabel ?? "Demo"}
                       </a>
                     )}
                     {project.githubUrl && (
