@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import { Section } from "@/components/Section";
-import { MODES, MODE_LABELS, readStats, storeConfigured, type ModeStats, type Stats } from "@/lib/shipitStats";
+import Link from "next/link";
+import { PRESETS, readRange, seriesFor } from "@/lib/shipitMetrics";
+import { FIND_GROUPS, MODE_LABELS, readFinds, readHistory, readStats, storeConfigured, type FindStats, type ModeStats, type Stats } from "@/lib/shipitStats";
+import { Trends } from "./Trends";
 
 // Private Ship It! engagement stats. middleware.ts only serves this page to a
-// browser that opened /shipit/stats?key=<SHIPIT_STATS_KEY> once.
+// browser that opened /shipit/stats?key=<SHIPIT_STATS_KEY> once. The tabs are
+// ?tab=… on this one address, so the same check covers all of them.
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -50,8 +54,7 @@ function ModeSection({ m, concepts }: { m: ModeStats; concepts?: Stats["concepts
   const avg = m.sessions > 0 ? (m.minutes / m.sessions).toFixed(1) : "0";
   return (
     <>
-      <H2>{m.label} Mode</H2>
-      <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <Tile label="Players" value={String(m.players)} note="Unique browsers that played it" />
         <Tile label="New games" value={String(m.newGames)} note={`${m.continued} continued a saved game`} />
         <Tile label="Minutes played" value={String(m.minutes)} />
@@ -84,7 +87,7 @@ function ModeSection({ m, concepts }: { m: ModeStats; concepts?: Stats["concepts
   );
 }
 
-function Body({ s }: { s: Stats }) {
+function Overview({ s }: { s: Stats }) {
   const avg = s.sessions > 0 ? (s.minutes / s.sessions).toFixed(1) : "0";
   const modeMinutes = s.modes.reduce((a, m) => a + m.minutes, 0);
   const bounced = Math.max(0, s.sessionsV2 - s.picked);
@@ -130,12 +133,13 @@ function Body({ s }: { s: Stats }) {
           <Bar key={r.mark} label={`${r.mark}+ min`} count={r.sessions} of={s.sessions} />
         ))}
       </div>
+    </>
+  );
+}
 
-      {s.modes.map((m) => (
-        <ModeSection key={m.mode} m={m} concepts={m.mode === "startup" ? s.concepts : undefined} />
-      ))}
-
-      <H2>Maker links and sharing</H2>
+function Links({ s }: { s: Stats }) {
+  return (
+    <>
       <Note>
         Clicks on Share, the Ko-fi tip link and the links to Verdancy, AuthMonster, Moonfoot Labs and tillhouse.co, by where the game showed them. Shown as a
         share of all players. Outbound links also carry utm_source=shipit, so the product sites can see these visits too.
@@ -148,51 +152,13 @@ function Body({ s }: { s: Stats }) {
           ))}
         </div>
       ))}
+    </>
+  );
+}
 
-      <H2>Last 14 days (UTC)</H2>
-      <div className="overflow-x-auto">
-        <table className="mt-4 w-full text-sm tabular-nums">
-          <thead>
-            <tr className="border-b border-gray-200 text-left text-gray-500">
-              <th className="py-2 font-medium">Day</th>
-              <th className="py-2 text-right font-medium">Players</th>
-              <th className="py-2 text-right font-medium">Sessions</th>
-              <th className="py-2 text-right font-medium">Minutes</th>
-              {MODES.map((m) => (
-                <th key={m} className="py-2 text-right font-medium">
-                  New {MODE_LABELS[m].toLowerCase()}
-                </th>
-              ))}
-              {MODES.map((m) => (
-                <th key={`${m}-min`} className="py-2 text-right font-medium">
-                  {MODE_LABELS[m]} min
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {s.days.map((d) => (
-              <tr key={d.date} className="border-b border-gray-100">
-                <td className="py-2 text-gray-700">{d.date}</td>
-                <td className="py-2 text-right">{d.players}</td>
-                <td className="py-2 text-right">{d.sessions}</td>
-                <td className="py-2 text-right">{d.minutes}</td>
-                {MODES.map((m) => (
-                  <td key={m} className="py-2 text-right">
-                    {d.newGames[m]}
-                  </td>
-                ))}
-                {MODES.map((m) => (
-                  <td key={`${m}-min`} className="py-2 text-right">
-                    {d.modeMinutes[m]}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
+function Legacy({ s }: { s: Stats }) {
+  return (
+    <>
       {s.legacy.length > 0 && (
         <details className="mt-12">
           <summary className="cursor-pointer text-xl font-bold text-gray-900">Milestones before modes were tracked</summary>
@@ -211,12 +177,80 @@ function Body({ s }: { s: Stats }) {
   );
 }
 
-export default async function ShipItStats() {
-  let stats: Stats | null = null;
+function Discoveries({ f }: { f: FindStats }) {
+  const of = (only?: "agency" | "startup") => f.eligible[only ?? "all"];
+  return (
+    <>
+      <Note>
+        How many players found each thing at least once, as a share of the {f.eligible.all} who have started a game since this
+        was first tracked. Things that only exist in one mode are measured against that mode&apos;s players.
+      </Note>
+      {FIND_GROUPS.map((g) => (
+        <section key={g.title} className="mt-10">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <h2 className="text-xl font-bold text-gray-900">{g.title}</h2>
+            <Link
+              href={`/shipit/stats?tab=trends&metrics=${g.finds.slice(0, 6).map((x) => `find_${x.id}`).join(",")}`}
+              className="text-sm font-medium text-accent hover:underline"
+            >
+              {g.finds.length > 6 ? "Chart the first six over time" : "Chart these over time"}
+            </Link>
+          </div>
+          <Note>{g.note}</Note>
+          <div className="mt-3">
+            {g.finds.map((x) => (
+              <Bar key={x.id} label={x.only ? `${x.label} (${MODE_LABELS[x.only]})` : x.label} count={f.found[x.id].players} of={of(x.only)} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </>
+  );
+}
+
+const TABS = [
+  { id: "overview", label: "Overview" },
+  { id: "trends", label: "Trends" },
+  { id: "discoveries", label: "Easter eggs" },
+  { id: "agency", label: "Agency" },
+  { id: "startup", label: "Startup" },
+  { id: "links", label: "Links and sharing" },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
+
+type Query = Record<string, string | string[] | undefined>;
+
+async function TabBody({ tab, q }: { tab: TabId; q: Query }) {
+  const one = (k: string) => (typeof q[k] === "string" ? (q[k] as string) : undefined);
+  if (tab === "trends") {
+    const range = readRange({ days: one("days"), from: one("from"), to: one("to") });
+    const history = await readHistory(range.dates);
+    const series = seriesFor(history);
+    const asked = one("metrics");
+    const known = new Set(series.map((x) => x.id));
+    const initial = asked === undefined ? PRESETS[0].metrics : Array.from(new Set(asked.split(","))).filter((id) => known.has(id));
+    return <Trends series={series} presets={PRESETS} range={range} since={history.since} initial={initial} />;
+  }
+  if (tab === "discoveries") return <Discoveries f={await readFinds()} />;
+  const s = await readStats();
+  if (tab === "links") return <Links s={s} />;
+  if (tab === "overview") return <Overview s={s} />;
+  const m = s.modes.find((x) => x.mode === tab)!;
+  return (
+    <>
+      <ModeSection m={m} concepts={tab === "startup" ? s.concepts : undefined} />
+      {tab === "agency" && <Legacy s={s} />}
+    </>
+  );
+}
+
+export default async function ShipItStats({ searchParams }: { searchParams: Query }) {
+  const tab: TabId = TABS.find((t) => t.id === searchParams.tab)?.id ?? "overview";
+  let body: React.ReactNode = null;
   let error: string | null = null;
   if (storeConfigured) {
     try {
-      stats = await readStats();
+      body = await TabBody({ tab, q: searchParams });
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     }
@@ -227,10 +261,26 @@ export default async function ShipItStats() {
       <div className="max-w-4xl">
         <h1 className="text-3xl font-bold text-gray-900">Ship It! stats</h1>
         <p className="mt-2 text-gray-600">
-          Play time and progress from /shipit, split by Agency and Startup Mode. Page views and visitors
-          are in Vercel Analytics. Sessions with test mode on aren&apos;t counted.
+          Play time and progress from /shipit. Page views and visitors are in Vercel Analytics. Play with test mode on isn&apos;t
+          counted.
         </p>
-        <div className="mt-10">
+        <nav aria-label="Stats" className="mt-8 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {TABS.map((t) => (
+            <Link
+              key={t.id}
+              href={t.id === "overview" ? "/shipit/stats" : `/shipit/stats?tab=${t.id}`}
+              aria-current={t.id === tab ? "page" : undefined}
+              scroll={false}
+              prefetch={false}
+              className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${
+                t.id === tab ? "border-accent text-accent" : "border-transparent text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="mt-8">
           {!storeConfigured && (
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900">
               No Upstash Redis store is connected yet, so nothing is being recorded. Add one from the Vercel project&apos;s
@@ -240,7 +290,7 @@ export default async function ShipItStats() {
           {error && (
             <p className="rounded-lg border border-red-300 bg-red-50 p-4 text-red-900">Couldn&apos;t read the stats: {error}</p>
           )}
-          {stats && <Body s={stats} />}
+          {body}
         </div>
       </div>
     </Section>

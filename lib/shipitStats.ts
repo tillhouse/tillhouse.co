@@ -11,6 +11,8 @@
 // uploaded to itch.io or Newgrounds, which posts here from its own domain.
 //   promo  a click on a maker link or a Share button (spot: title, menu,
 //          end or watermark; target: verdancy, authmonster, moonfoot, tillhouse, share or kofi)
+//   find   the first time in a visit that the player opens an optional feature or
+//          stumbles on an easter egg (FINDS below)
 // Each event bumps a few counters here; /shipit/stats reads them back. No names,
 // emails or IPs are stored: sessions and players are random IDs made in the browser.
 //
@@ -72,6 +74,62 @@ type Source = (typeof SOURCES)[number]["id"];
 const SOURCE_IDS = new Set<string>(SOURCES.map((x) => x.id));
 /** No source: a build from before sources were sent, which only ran on this site. An unknown one: elsewhere. */
 const sourceOf = (v: unknown): Source => (v === undefined ? "site" : typeof v === "string" && SOURCE_IDS.has(v) ? (v as Source) : "other");
+
+/**
+ * Things to discover in the game (ship-it src/telemetry.ts FIND_IDS). `only`
+ * marks the ones that exist in a single mode, so they're measured against that
+ * mode's players.
+ */
+export const FIND_GROUPS: { title: string; note: string; finds: { id: string; label: string; only?: Mode }[] }[] = [
+  {
+    title: "Opened it",
+    note: "Optional parts of the game that nothing forces you to open.",
+    finds: [
+      { id: "desk", label: "Founder's desk" },
+      { id: "hollr", label: "Hollr team chat" },
+      { id: "demo", label: "App preview (product demo)", only: "startup" },
+    ],
+  },
+  {
+    title: "Then poked around inside",
+    note: "Went further than opening it.",
+    finds: [
+      { id: "deskPoke", label: "Tapped something on the desk" },
+      { id: "hollrChannel", label: "Switched Hollr channels" },
+      { id: "demoClick", label: "Clicked around the app preview", only: "startup" },
+      { id: "deskMoonfoot", label: "Desk: the bigfoot in the moon" },
+      { id: "deskGhosty", label: "Desk: the little ghost" },
+      { id: "deskAuthMonster", label: "Desk: the friendly monster" },
+    ],
+  },
+  {
+    title: "Clicked things in the office",
+    note: "Clicks on the thing itself in the office, not on its button in the side panel. Some have to be bought first.",
+    finds: [
+      { id: "officeCat", label: "The cat" },
+      { id: "officeDuck", label: "The rubber duck" },
+      { id: "officeCoffee", label: "The coffee maker" },
+      { id: "officeDrink", label: "The fridge" },
+      { id: "officeBunny", label: "The bunny" },
+      { id: "officeGumball", label: "The gumball machine" },
+      { id: "officePingPong", label: "The ping-pong table" },
+      { id: "officeNap", label: "The nap pod" },
+      { id: "officePodcast", label: "The podcast booth" },
+    ],
+  },
+  {
+    title: "Secrets and silly moments",
+    note: "Test mode counts when someone turns it on with Shift+T. Nothing they do while it's on is counted.",
+    finds: [
+      { id: "testMode", label: "Found test mode" },
+      { id: "dance", label: "Threw a dance party" },
+      { id: "passout", label: "Drank until they passed out" },
+      { id: "musicTrack", label: "Changed the music" },
+    ],
+  },
+];
+export const FINDS = FIND_GROUPS.flatMap((g) => g.finds);
+const FIND_IDS = new Set(FINDS.map((f) => f.id));
 
 type Milestone = { id: string; label: string };
 
@@ -148,7 +206,15 @@ const K = {
   promo: "shipit:promo", // hash: "<spot>:<target>" -> clicks
   sources: "shipit:sources", // hash: "<src>:sessions" / "<src>:minutes"
   sourcePlayers: (src: string) => `shipit:players:src:${src}`, // HyperLogLog
-  day: (d: string) => `shipit:day:${d}`, // hash: sessions, minutes, new_<mode>, min_<mode>
+  finds: "shipit:finds", // hash: find id -> visits it was found in
+  findPlayers: (id: string) => `shipit:players:find:${id}`, // HyperLogLog
+  // HyperLogLog: players who started a game in a build that reports finds (all, and by mode)
+  finders: (m: Mode | "all") => `shipit:players:canfind:${m}`,
+  // First day every field below was recorded daily (sessions, minutes, new_* and min_* go back further)
+  dailySince: "shipit:daily-since",
+  // hash: sessions, minutes, new_<mode>, min_<mode>; since dailySince also resumed, picked, cont_<mode>,
+  // concept_<id>, src_<src>, find_<id>, promo_<target> and m_<mode>_<milestone>
+  day: (d: string) => `shipit:day:${d}`,
   dayPlayers: (d: string) => `shipit:players:${d}`, // HyperLogLog
   beatLock: (sid: string) => `shipit:s:${sid}:lb`,
   minutes: (sid: string) => `shipit:s:${sid}:min`,
@@ -182,10 +248,11 @@ const isMode = (v: unknown): v is Mode => v === "agency" || v === "startup";
 
 export type GameEvent =
   | { t: "start"; sid: string; pid: string; resumed: boolean; v2: boolean; src: Source }
-  | { t: "play"; sid: string; pid: string; mode: Mode; kind: "new" | "continue"; concept?: string }
+  | { t: "play"; sid: string; pid: string; mode: Mode; kind: "new" | "continue"; concept?: string; finds: boolean }
   | { t: "beat"; sid: string; mode?: Mode; src: Source }
   | { t: "m"; sid: string; id: string; mode?: Mode }
-  | { t: "promo"; sid: string; spot: PromoSpot; target: PromoTarget };
+  | { t: "promo"; sid: string; spot: PromoSpot; target: PromoTarget }
+  | { t: "find"; sid: string; pid: string; id: string };
 
 /** Checks an untrusted request body. Returns null if it isn't a valid event. */
 export function parseEvent(body: unknown): GameEvent | null {
@@ -193,15 +260,19 @@ export function parseEvent(body: unknown): GameEvent | null {
   const b = body as Record<string, unknown>;
   if (typeof b.sid !== "string" || !ID.test(b.sid)) return null;
   const mode = isMode(b.mode) ? b.mode : undefined;
+  const v = typeof b.v === "number" ? b.v : 1;
   if (b.t === "start" && typeof b.pid === "string" && ID.test(b.pid)) {
-    return { t: "start", sid: b.sid, pid: b.pid, resumed: b.resumed === true, v2: b.v === 2, src: sourceOf(b.src) };
+    return { t: "start", sid: b.sid, pid: b.pid, resumed: b.resumed === true, v2: v >= 2, src: sourceOf(b.src) };
   }
   if (b.t === "play" && mode && typeof b.pid === "string" && ID.test(b.pid) && (b.kind === "new" || b.kind === "continue")) {
     const concept = mode === "startup" && b.kind === "new" && typeof b.concept === "string" && CONCEPT_IDS.has(b.concept) ? b.concept : undefined;
-    return { t: "play", sid: b.sid, pid: b.pid, mode, kind: b.kind, ...(concept ? { concept } : {}) };
+    return { t: "play", sid: b.sid, pid: b.pid, mode, kind: b.kind, finds: v >= 3, ...(concept ? { concept } : {}) };
   }
   if (b.t === "promo" && typeof b.spot === "string" && PROMO_SPOT_IDS.has(b.spot) && typeof b.target === "string" && PROMO_TARGET_IDS.has(b.target)) {
     return { t: "promo", sid: b.sid, spot: b.spot as PromoSpot, target: b.target as PromoTarget };
+  }
+  if (b.t === "find" && typeof b.pid === "string" && ID.test(b.pid) && typeof b.id === "string" && FIND_IDS.has(b.id)) {
+    return { t: "find", sid: b.sid, pid: b.pid, id: b.id };
   }
   if (b.t === "beat") return { t: "beat", sid: b.sid, src: sourceOf(b.src), ...(mode ? { mode } : {}) };
   if (b.t === "m" && typeof b.id === "string") {
@@ -226,7 +297,8 @@ export async function record(e: GameEvent): Promise<void> {
       ["EXPIRE", K.dayPlayers(d), DAY_TTL],
     ];
     cmds.push(["HINCRBY", K.sources, `${e.src}:sessions`, 1], ["PFADD", K.sourcePlayers(e.src), e.pid]);
-    if (e.resumed) cmds.push(["HINCRBY", K.totals, "resumed", 1]);
+    cmds.push(["HINCRBY", K.day(d), `src_${e.src}`, 1], ["SET", K.dailySince, d, "NX"]);
+    if (e.resumed) cmds.push(["HINCRBY", K.totals, "resumed", 1], ["HINCRBY", K.day(d), "resumed", 1]);
     if (e.v2) cmds.push(["HINCRBY", K.totals, "sessions_v2", 1]);
     await pipeline(cmds);
     return;
@@ -241,10 +313,11 @@ export async function record(e: GameEvent): Promise<void> {
       ["HINCRBY", K.mode(e.mode), e.kind, 1],
       ["PFADD", K.modePlayers(e.mode), e.pid],
     ];
-    if (firstPick === "OK") cmds.push(["HINCRBY", K.totals, "picked", 1]);
+    if (e.finds) cmds.push(["PFADD", K.finders("all"), e.pid], ["PFADD", K.finders(e.mode), e.pid]);
+    if (firstPick === "OK") cmds.push(["HINCRBY", K.totals, "picked", 1], ["HINCRBY", K.day(d), "picked", 1]);
     if (firstInMode === "OK") cmds.push(["HINCRBY", K.mode(e.mode), "sessions", 1]);
-    if (e.kind === "new") cmds.push(["HINCRBY", K.day(d), `new_${e.mode}`, 1], ["EXPIRE", K.day(d), DAY_TTL]);
-    if (e.concept) cmds.push(["HINCRBY", K.concepts, e.concept, 1]);
+    cmds.push(["HINCRBY", K.day(d), `${e.kind === "new" ? "new" : "cont"}_${e.mode}`, 1], ["EXPIRE", K.day(d), DAY_TTL]);
+    if (e.concept) cmds.push(["HINCRBY", K.concepts, e.concept, 1], ["HINCRBY", K.day(d), `concept_${e.concept}`, 1]);
     await pipeline(cmds);
     return;
   }
@@ -270,11 +343,27 @@ export async function record(e: GameEvent): Promise<void> {
   }
 
   if (e.t === "promo") {
-    await pipeline([["HINCRBY", K.promo, `${e.spot}:${e.target}`, 1]]);
+    await pipeline([
+      ["HINCRBY", K.promo, `${e.spot}:${e.target}`, 1],
+      ["HINCRBY", K.day(d), `promo_${e.target}`, 1],
+      ["EXPIRE", K.day(d), DAY_TTL],
+    ]);
     return;
   }
 
-  await pipeline([["HINCRBY", e.mode ? K.modeMilestones(e.mode) : K.legacyMilestones, e.id, 1]]);
+  if (e.t === "find") {
+    await pipeline([
+      ["HINCRBY", K.finds, e.id, 1],
+      ["PFADD", K.findPlayers(e.id), e.pid],
+      ["HINCRBY", K.day(d), `find_${e.id}`, 1],
+      ["EXPIRE", K.day(d), DAY_TTL],
+    ]);
+    return;
+  }
+
+  const cmds: Cmd[] = [["HINCRBY", e.mode ? K.modeMilestones(e.mode) : K.legacyMilestones, e.id, 1]];
+  if (e.mode) cmds.push(["HINCRBY", K.day(d), `m_${e.mode}_${e.id}`, 1], ["EXPIRE", K.day(d), DAY_TTL]);
+  await pipeline(cmds);
 }
 
 function hash(raw: unknown): Record<string, number> {
@@ -315,21 +404,10 @@ export interface Stats {
   promo: { spot: string; label: string; clicks: { target: string; label: string; count: number }[] }[];
   /** Milestones recorded before the game reported modes (all labels, both modes). */
   legacy: { id: string; label: string; count: number }[];
-  days: {
-    date: string;
-    sessions: number;
-    players: number;
-    minutes: number;
-    newGames: Record<Mode, number>;
-    modeMinutes: Record<Mode, number>;
-  }[];
 }
 
-export async function readStats(dayCount = 14): Promise<Stats> {
-  const dates = Array.from({ length: dayCount }, (_, i) =>
-    new Date(Date.now() - i * 86400000).toISOString().slice(0, 10),
-  );
-  const head: Cmd[] = [
+export async function readStats(): Promise<Stats> {
+  const out = await pipeline([
     ["HGETALL", K.totals],
     ["PFCOUNT", K.players],
     ["HGETALL", K.reached],
@@ -339,10 +417,6 @@ export async function readStats(dayCount = 14): Promise<Stats> {
     ...MODES.flatMap((m): Cmd[] => [["HGETALL", K.mode(m)], ["PFCOUNT", K.modePlayers(m)], ["HGETALL", K.modeMilestones(m)]]),
     ["HGETALL", K.sources],
     ...SOURCES.map((x): Cmd => ["PFCOUNT", K.sourcePlayers(x.id)]),
-  ];
-  const out = await pipeline([
-    ...head,
-    ...dates.flatMap((d): Cmd[] => [["HGETALL", K.day(d)], ["PFCOUNT", K.dayPlayers(d)]]),
   ]);
   const totals = hash(out[0]);
   const reached = hash(out[2]);
@@ -368,7 +442,6 @@ export async function readStats(dayCount = 14): Promise<Stats> {
   for (const m of MODES) for (const x of MILESTONES[m]) if (!legacyLabels.has(x.id)) legacyLabels.set(x.id, x.label);
   const srcBase = 6 + MODES.length * 3;
   const srcHash = hash(out[srcBase]);
-  const dayBase = head.length;
   return {
     sessions: totals.sessions ?? 0,
     resumed: totals.resumed ?? 0,
@@ -392,16 +465,59 @@ export async function readStats(dayCount = 14): Promise<Stats> {
       clicks: PROMO_TARGETS.map((t) => ({ target: t.id, label: t.label, count: promo[`${sp.id}:${t.id}`] ?? 0 })),
     })),
     legacy: Array.from(legacyLabels).filter(([id]) => (legacy[id] ?? 0) > 0).map(([id, label]) => ({ id, label, count: legacy[id] })),
-    days: dates.map((date, i) => {
-      const h = hash(out[dayBase + i * 2]);
-      return {
-        date,
-        sessions: h.sessions ?? 0,
-        minutes: h.minutes ?? 0,
-        players: Number(out[dayBase + 1 + i * 2]) || 0,
-        newGames: { agency: h.new_agency ?? 0, startup: h.new_startup ?? 0 },
-        modeMinutes: { agency: h.min_agency ?? 0, startup: h.min_startup ?? 0 },
-      };
-    }),
+  };
+}
+
+export interface FindStats {
+  /** Players who started a game in a build that reports finds: everyone, and by mode. */
+  eligible: Record<Mode | "all", number>;
+  /** By find id: players who found it, and visits it was found in. */
+  found: Record<string, { players: number; visits: number }>;
+}
+
+export async function readFinds(): Promise<FindStats> {
+  const out = await pipeline([
+    ["HGETALL", K.finds],
+    ["PFCOUNT", K.finders("all")],
+    ...MODES.map((m): Cmd => ["PFCOUNT", K.finders(m)]),
+    ...FINDS.map((f): Cmd => ["PFCOUNT", K.findPlayers(f.id)]),
+  ]);
+  const visits = hash(out[0]);
+  const n = (i: number) => Number(out[i]) || 0;
+  return {
+    eligible: { all: n(1), agency: n(2), startup: n(3) },
+    found: Object.fromEntries(FINDS.map((f, i) => [f.id, { players: n(4 + i), visits: visits[f.id] ?? 0 }])),
+  };
+}
+
+export interface DayStats {
+  date: string;
+  /** Every counter kept for that day (see K.day), plus `players`. Missing means 0. */
+  counts: Record<string, number>;
+}
+
+export interface History {
+  /** Oldest first. */
+  days: DayStats[];
+  /** Unique players over the whole range (a player who came on three days counts once). */
+  players: number;
+  /** First day with every daily counter; null before any were recorded. */
+  since: string | null;
+}
+
+/** Daily counters for a list of dates (YYYY-MM-DD, oldest first). */
+export async function readHistory(dates: string[]): Promise<History> {
+  const out = await pipeline([
+    ["GET", K.dailySince],
+    ["PFCOUNT", ...dates.map(K.dayPlayers)],
+    ...dates.flatMap((d): Cmd[] => [["HGETALL", K.day(d)], ["PFCOUNT", K.dayPlayers(d)]]),
+  ]);
+  return {
+    since: typeof out[0] === "string" ? out[0] : null,
+    players: Number(out[1]) || 0,
+    days: dates.map((date, i) => ({
+      date,
+      counts: { ...hash(out[2 + i * 2]), players: Number(out[3 + i * 2]) || 0 },
+    })),
   };
 }
