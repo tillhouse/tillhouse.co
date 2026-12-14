@@ -28,8 +28,9 @@ export async function middleware(req: NextRequest) {
   if (pathname === STATS) return statsGate(req);
 
   // Beta leftovers: the password page and invite links go to the game.
+  // 303, so a password form still open from the beta lands there with a GET.
   if (pathname === "/shipit/unlock" || searchParams.has("key")) {
-    return NextResponse.redirect(new URL("/shipit", req.url), 308);
+    return NextResponse.redirect(new URL("/shipit", req.url), 303);
   }
   return NextResponse.next();
 }

@@ -15,6 +15,8 @@ export interface Project {
   video?: { src: string; poster?: string; title?: string };
   technologies: string[];
   link?: string;
+  /** Button text for `link`. Default: "Visit Site". */
+  linkLabel?: string;
   featured?: boolean;
 }
 

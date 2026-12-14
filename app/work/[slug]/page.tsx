@@ -117,7 +117,7 @@ export default function ProjectPage({ params }: Props) {
               {project.link && (
                 <div className="pt-4">
                   <Button href={project.link} external>
-                    Visit Site
+                    {project.linkLabel ?? "Visit Site"}
                     <ExternalLink size={16} className="ml-2" />
                   </Button>
                 </div>

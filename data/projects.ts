@@ -71,6 +71,8 @@ export const projects: Project[] = [
       title: "Teaser trailer",
     },
     technologies: ["Claude Code", "Claude Opus 5.5", "Phaser 3", "TypeScript"],
+    link: "/shipit",
+    linkLabel: "Play Ship It!",
     featured: false,
   },
   {
