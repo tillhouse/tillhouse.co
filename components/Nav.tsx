@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { Menu, X } from "lucide-react";
+import { ShipItBanner } from "@/components/ShipItBanner";
 
 const navLinks = [
   { href: "/work", label: "Work" },
@@ -32,6 +33,7 @@ export function Nav() {
           : "bg-transparent"
       }`}
     >
+      <ShipItBanner />
       <nav className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
         {/* Logo */}
         <Link href="/" className="flex items-center">
