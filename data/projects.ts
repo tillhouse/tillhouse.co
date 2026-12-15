@@ -52,9 +52,9 @@ export const projects: Project[] = [
     title: "Ship It!",
     company: "Tillhouse Ventures",
     description:
-      "A 16-bit isometric business sim about running a digital agency, from a garage with $2,000 to a whole office building. Designed and built in three days with Claude Opus 5.5 in Claude Code.",
+      "A free 16-bit browser game about building a digital agency or a startup from your garage, playable on a laptop or a phone. Designed and built with Claude Opus 5.5 in Claude Code.",
     metaDescription:
-      "Ship It!: a 16-bit digital agency sim built in three days with Claude Opus 5.5 and Claude Code, using Phaser 3, TypeScript and Vite.",
+      "Ship It!: a free 16-bit agency and startup sim built with Claude Opus 5.5 and Claude Code, using Phaser 3, TypeScript and Vite.",
     role: "Creator, Designer & Builder",
     image: "/images/projects/Ship It/01-key-art.png",
     gallery: [
