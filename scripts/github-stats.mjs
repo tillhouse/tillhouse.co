@@ -28,13 +28,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const isoDay = (d) => d.toISOString().slice(0, 10);
 
 async function search(q, page) {
-  await sleep(PAUSE_MS);
-  const out = execFileSync(
-    "gh",
-    ["api", "-X", "GET", "search/commits", "-f", `q=${q}`, "-f", "per_page=100", "-f", `page=${page}`],
-    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
-  );
-  return JSON.parse(out);
+  // GitHub's secondary rate limit can trip even under 30/minute: back off
+  // and retry rather than losing the whole run.
+  for (let attempt = 0; ; attempt++) {
+    await sleep(PAUSE_MS);
+    try {
+      const out = execFileSync(
+        "gh",
+        ["api", "-X", "GET", "search/commits", "-f", `q=${q}`, "-f", "per_page=100", "-f", `page=${page}`],
+        { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] }
+      );
+      return JSON.parse(out);
+    } catch (err) {
+      const msg = `${err.stderr ?? ""}${err.message}`;
+      if (attempt >= 5 || !/rate limit/i.test(msg)) throw err;
+      const wait = 60_000 * (attempt + 1);
+      process.stdout.write(`(rate limited, waiting ${wait / 1000}s) `);
+      await sleep(wait);
+    }
+  }
 }
 
 // Collect sha -> committer day for a date range, splitting ranges that
