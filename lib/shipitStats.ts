@@ -8,7 +8,7 @@
 //   beat   once a minute while the tab is visible (with the mode once one is picked)
 //   m      when the player reaches a milestone, with the mode it happened in
 // 'start' and 'beat' also say where the game ran (src): this site, or a copy
-// uploaded to itch.io or Newgrounds, which posts here from its own domain.
+// uploaded to itch.io, Newgrounds or Game Jolt, which posts here from its own domain.
 //   promo  a click on a maker link or a Share button (spot: title, menu,
 //          end or watermark; target: verdancy, authmonster, moonfoot, tillhouse, share or kofi)
 //   find   the first time in a visit that the player opens an optional feature or
@@ -68,6 +68,7 @@ export const SOURCES = [
   { id: "site", label: "tillhouse.co" },
   { id: "itch", label: "itch.io" },
   { id: "newgrounds", label: "Newgrounds" },
+  { id: "gamejolt", label: "Game Jolt" },
   { id: "other", label: "Elsewhere" },
 ] as const;
 type Source = (typeof SOURCES)[number]["id"];

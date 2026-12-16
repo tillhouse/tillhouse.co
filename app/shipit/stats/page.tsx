@@ -102,7 +102,7 @@ function Overview({ s }: { s: Stats }) {
 
       <H2>Where people play</H2>
       <Note>
-        This site, or a copy uploaded to itch.io or Newgrounds (those post their events here). Counted since the game started
+        This site, or a copy uploaded to itch.io, Newgrounds or Game Jolt (those post their events here). Counted since the game started
         reporting it; earlier sessions all count as this site.
       </Note>
       <div className="mt-4">

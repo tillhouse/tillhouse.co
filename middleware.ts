@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
 //   redirect to the game, so the old password doesn't stay in people's address bars.
 //
 // /shipit/api/event (play-time tracking) isn't matched here: it was always open,
-// because copies of the game on itch.io and Newgrounds post their events too.
+// because copies of the game on itch.io, Newgrounds and Game Jolt post their events too.
 
 const NOINDEX = { "X-Robots-Tag": "noindex, nofollow" };
 const STATS = "/shipit/stats";

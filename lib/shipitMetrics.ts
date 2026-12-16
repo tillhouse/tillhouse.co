@@ -59,7 +59,7 @@ export const PRESETS: Preset[] = [
   { id: "startup", label: "Startup progress", metrics: ["new_startup", "m_startup_suLaunched", "m_startup_suFirstPaying", "m_startup_suSeed"] },
   { id: "return", label: "Coming back", metrics: ["sessions", "cont_agency", "cont_startup"] },
   { id: "links", label: "Links and sharing", metrics: ["promo_share", "promo_verdancy", "promo_authmonster", "promo_moonfoot", "promo_tillhouse", "promo_kofi"] },
-  { id: "where", label: "Where people play", metrics: ["src_site", "src_itch", "src_newgrounds", "src_other"] },
+  { id: "where", label: "Where people play", metrics: ["src_site", "src_itch", "src_newgrounds", "src_gamejolt", "src_other"] },
 ];
 
 /** Every metric with its daily values over the range. */
