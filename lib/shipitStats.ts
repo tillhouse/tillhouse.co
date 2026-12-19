@@ -13,6 +13,9 @@
 //          end or watermark; target: verdancy, authmonster, moonfoot, tillhouse, share or kofi)
 //   find   the first time in a visit that the player opens an optional feature or
 //          stumbles on an easter egg (FINDS below)
+// 'start' can also carry the UTM tags the visit arrived with (utm) and the first
+// tags this browser ever arrived with (utm1); see lib/shipitUtm.ts. Builds
+// without them still work: their sessions count as untagged.
 // Each event bumps a few counters here; /shipit/stats reads them back. No names,
 // emails or IPs are stored: sessions and players are random IDs made in the browser.
 //
@@ -22,6 +25,8 @@
 // Connection: the Upstash integration in Vercel's Marketplace sets
 // KV_REST_API_URL / KV_REST_API_TOKEN (older setups: UPSTASH_REDIS_REST_*).
 // Without them, events are accepted and dropped, and the stats page says so.
+
+import { applyCaps, pairId, parseUtm, sortKeys, splitPair, type TagState, type UtmTag } from "./shipitUtm";
 
 const URL_ = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -221,6 +226,17 @@ const K = {
   minutes: (sid: string) => `shipit:s:${sid}:min`,
   picked: (sid: string) => `shipit:s:${sid}:picked`,
   sessionMode: (sid: string, m: Mode) => `shipit:s:${sid}:mode:${m}`,
+  // UTM tags (lib/shipitUtm.ts). A tag is "<key>=<value>", e.g. utm_source=lenny. In the day hash:
+  // v:<tag> sessions that arrived with it, p:<tag> of those, sessions that picked a mode,
+  // f:<tag> sessions from players who first arrived with it; utm_tagged and utm_tagged_picked
+  // the same for sessions with any tag.
+  utmSince: "shipit:utm-since", // first day tags were recorded
+  utmKeys: "shipit:utm:keys", // set: keys seen (capped, see shipitUtm.ts)
+  utmValues: (key: string) => `shipit:utm:vals:${key}`, // set: values seen for a key (capped)
+  utmPlayers: (tag: string, d: string) => `shipit:players:utm:${tag}:${d}`, // HyperLogLog
+  utmFirstPlayers: (tag: string, d: string) => `shipit:players:utm1:${tag}:${d}`, // HyperLogLog
+  untaggedPlayers: (d: string) => `shipit:players:untagged:${d}`, // HyperLogLog
+  sessionUtm: (sid: string) => `shipit:s:${sid}:utm`, // this session's tags, comma-separated
 };
 
 const DAY_TTL = 60 * 60 * 24 * 400;
@@ -248,7 +264,7 @@ const ID = /^[A-Za-z0-9_-]{8,64}$/;
 const isMode = (v: unknown): v is Mode => v === "agency" || v === "startup";
 
 export type GameEvent =
-  | { t: "start"; sid: string; pid: string; resumed: boolean; v2: boolean; src: Source }
+  | { t: "start"; sid: string; pid: string; resumed: boolean; v2: boolean; src: Source; utm: UtmTag[]; utm1: UtmTag[] }
   | { t: "play"; sid: string; pid: string; mode: Mode; kind: "new" | "continue"; concept?: string; finds: boolean }
   | { t: "beat"; sid: string; mode?: Mode; src: Source }
   | { t: "m"; sid: string; id: string; mode?: Mode }
@@ -263,7 +279,7 @@ export function parseEvent(body: unknown): GameEvent | null {
   const mode = isMode(b.mode) ? b.mode : undefined;
   const v = typeof b.v === "number" ? b.v : 1;
   if (b.t === "start" && typeof b.pid === "string" && ID.test(b.pid)) {
-    return { t: "start", sid: b.sid, pid: b.pid, resumed: b.resumed === true, v2: v >= 2, src: sourceOf(b.src) };
+    return { t: "start", sid: b.sid, pid: b.pid, resumed: b.resumed === true, v2: v >= 2, src: sourceOf(b.src), utm: parseUtm(b.utm), utm1: parseUtm(b.utm1) };
   }
   if (b.t === "play" && mode && typeof b.pid === "string" && ID.test(b.pid) && (b.kind === "new" || b.kind === "continue")) {
     const concept = mode === "startup" && b.kind === "new" && typeof b.concept === "string" && CONCEPT_IDS.has(b.concept) ? b.concept : undefined;
@@ -301,14 +317,16 @@ export async function record(e: GameEvent): Promise<void> {
     cmds.push(["HINCRBY", K.day(d), `src_${e.src}`, 1], ["SET", K.dailySince, d, "NX"]);
     if (e.resumed) cmds.push(["HINCRBY", K.totals, "resumed", 1], ["HINCRBY", K.day(d), "resumed", 1]);
     if (e.v2) cmds.push(["HINCRBY", K.totals, "sessions_v2", 1]);
+    cmds.push(...(await utmCommands(e, d)));
     await pipeline(cmds);
     return;
   }
 
   if (e.t === "play") {
-    const [firstPick, firstInMode] = await pipeline([
+    const [firstPick, firstInMode, tags] = await pipeline([
       ["SET", K.picked(e.sid), 1, "NX", "EX", SESSION_TTL],
       ["SET", K.sessionMode(e.sid, e.mode), 1, "NX", "EX", SESSION_TTL],
+      ["GET", K.sessionUtm(e.sid)],
     ]);
     const cmds: Cmd[] = [
       ["HINCRBY", K.mode(e.mode), e.kind, 1],
@@ -316,6 +334,10 @@ export async function record(e: GameEvent): Promise<void> {
     ];
     if (e.finds) cmds.push(["PFADD", K.finders("all"), e.pid], ["PFADD", K.finders(e.mode), e.pid]);
     if (firstPick === "OK") cmds.push(["HINCRBY", K.totals, "picked", 1], ["HINCRBY", K.day(d), "picked", 1]);
+    if (firstPick === "OK" && typeof tags === "string" && tags) {
+      cmds.push(["HINCRBY", K.day(d), "utm_tagged_picked", 1]);
+      for (const tag of tags.split(",")) cmds.push(["HINCRBY", K.day(d), `p:${tag}`, 1]);
+    }
     if (firstInMode === "OK") cmds.push(["HINCRBY", K.mode(e.mode), "sessions", 1]);
     cmds.push(["HINCRBY", K.day(d), `${e.kind === "new" ? "new" : "cont"}_${e.mode}`, 1], ["EXPIRE", K.day(d), DAY_TTL]);
     if (e.concept) cmds.push(["HINCRBY", K.concepts, e.concept, 1], ["HINCRBY", K.day(d), `concept_${e.concept}`, 1]);
@@ -365,6 +387,44 @@ export async function record(e: GameEvent): Promise<void> {
   const cmds: Cmd[] = [["HINCRBY", e.mode ? K.modeMilestones(e.mode) : K.legacyMilestones, e.id, 1]];
   if (e.mode) cmds.push(["HINCRBY", K.day(d), `m_${e.mode}_${e.id}`, 1], ["EXPIRE", K.day(d), DAY_TTL]);
   await pipeline(cmds);
+}
+
+/** Reads what Redis holds for each tag and applies the caps (lib/shipitUtm.ts). */
+async function capTags(tags: UtmTag[]) {
+  const out = await pipeline([
+    ["SCARD", K.utmKeys],
+    ...tags.flatMap((t): Cmd[] => [
+      ["SISMEMBER", K.utmKeys, t.key],
+      ["SCARD", K.utmValues(t.key)],
+      ["SISMEMBER", K.utmValues(t.key), t.value],
+    ]),
+  ]);
+  const n = (i: number) => Number(out[i]) || 0;
+  const state = tags.map((_, i): TagState => ({ keyCount: n(0), keyKnown: n(1 + i * 3) === 1, valueCount: n(2 + i * 3), valueKnown: n(3 + i * 3) === 1 }));
+  return applyCaps(tags, state);
+}
+
+/** Counters for the tags on a 'start' event; untagged sessions only add their player to the day's untagged players. */
+async function utmCommands(e: Extract<GameEvent, { t: "start" }>, d: string): Promise<Cmd[]> {
+  const cmds: Cmd[] = [["SET", K.utmSince, d, "NX"]];
+  if (e.utm.length === 0) cmds.push(["PFADD", K.untaggedPlayers(d), e.pid], ["EXPIRE", K.untaggedPlayers(d), DAY_TTL]);
+  if (e.utm.length === 0 && e.utm1.length === 0) return cmds;
+  const b = await capTags([...e.utm, ...e.utm1]);
+  const uniq = (tags: UtmTag[]) => Array.from(new Set(tags.map(pairId)));
+  const visit = uniq(b.mapped.slice(0, e.utm.length));
+  const first = uniq(b.mapped.slice(e.utm.length));
+  if (b.newKeys.length) cmds.push(["SADD", K.utmKeys, ...b.newKeys]);
+  for (const key of Array.from(new Set(b.newValues.map((t) => t.key)))) {
+    cmds.push(["SADD", K.utmValues(key), ...b.newValues.filter((t) => t.key === key).map((t) => t.value)]);
+  }
+  if (visit.length) cmds.push(["HINCRBY", K.day(d), "utm_tagged", 1], ["SET", K.sessionUtm(e.sid), visit.join(","), "EX", SESSION_TTL]);
+  for (const tag of visit) {
+    cmds.push(["HINCRBY", K.day(d), `v:${tag}`, 1], ["PFADD", K.utmPlayers(tag, d), e.pid], ["EXPIRE", K.utmPlayers(tag, d), DAY_TTL]);
+  }
+  for (const tag of first) {
+    cmds.push(["HINCRBY", K.day(d), `f:${tag}`, 1], ["PFADD", K.utmFirstPlayers(tag, d), e.pid], ["EXPIRE", K.utmFirstPlayers(tag, d), DAY_TTL]);
+  }
+  return cmds;
 }
 
 function hash(raw: unknown): Record<string, number> {
@@ -520,5 +580,78 @@ export async function readHistory(dates: string[]): Promise<History> {
       date,
       counts: { ...hash(out[2 + i * 2]), players: Number(out[3 + i * 2]) || 0 },
     })),
+  };
+}
+
+export interface UtmRow {
+  key: string;
+  value: string;
+  /** Sessions that arrived with this tag. */
+  visits: number;
+  /** Unique players among those sessions. */
+  players: number;
+  /** Unique players who came back in the range and first arrived with this tag (any visit, tagged or not). */
+  firstTouch: number;
+  /** Of the visits, sessions that picked a mode on the title screen. */
+  picked: number;
+}
+
+export interface UtmStats {
+  /** First day tags were recorded; null before any were. */
+  since: string | null;
+  /** By key, utm_source first; rows with the most visits first. */
+  keys: { key: string; rows: UtmRow[] }[];
+  /** Sessions without tags, from the days since `since` in the range (older builds and itch.io count here). */
+  untagged: { visits: number; players: number; picked: number; sessions: number } | null;
+}
+
+/** UTM tags over a list of dates (YYYY-MM-DD). Tags are found in the day counters, so a new one shows up by itself. */
+export async function readUtm(dates: string[]): Promise<UtmStats> {
+  const [sinceRaw, ...days] = await pipeline([["GET", K.utmSince], ...dates.map((d): Cmd => ["HGETALL", K.day(d)])]);
+  const since = typeof sinceRaw === "string" ? sinceRaw : null;
+  const counts = days.map(hash);
+  const tags = new Map<string, { visits: number; picked: number; vDays: string[]; fDays: string[] }>();
+  counts.forEach((c, i) => {
+    for (const [field, n] of Object.entries(c)) {
+      const kind = field.slice(0, 2);
+      if ((kind !== "v:" && kind !== "p:" && kind !== "f:") || n <= 0) continue;
+      const tag = field.slice(2);
+      const t = tags.get(tag) ?? { visits: 0, picked: 0, vDays: [], fDays: [] };
+      if (kind === "v:") (t.visits += n), t.vDays.push(dates[i]);
+      if (kind === "p:") t.picked += n;
+      if (kind === "f:") t.fDays.push(dates[i]);
+      tags.set(tag, t);
+    }
+  });
+  const list = Array.from(tags);
+  const sinceDays = since ? dates.filter((d) => d >= since) : [];
+  const cmds: Cmd[] = list.flatMap(([tag, t]): Cmd[] => [
+    t.vDays.length ? ["PFCOUNT", ...t.vDays.map((d) => K.utmPlayers(tag, d))] : ["ECHO", "0"],
+    t.fDays.length ? ["PFCOUNT", ...t.fDays.map((d) => K.utmFirstPlayers(tag, d))] : ["ECHO", "0"],
+  ]);
+  if (sinceDays.length) cmds.push(["PFCOUNT", ...sinceDays.map(K.untaggedPlayers)]);
+  const out = cmds.length ? await pipeline(cmds) : [];
+  const rows: UtmRow[] = list.map(([tag, t], i) => ({
+    ...splitPair(tag),
+    visits: t.visits,
+    picked: t.picked,
+    players: Number(out[i * 2]) || 0,
+    firstTouch: Number(out[i * 2 + 1]) || 0,
+  }));
+  const sum = (field: string) => counts.reduce((a, c, i) => a + (since && dates[i] >= since ? (c[field] ?? 0) : 0), 0);
+  return {
+    since,
+    keys: sortKeys(Array.from(new Set(rows.map((r) => r.key)))).map((key) => ({
+      key,
+      rows: rows.filter((r) => r.key === key).sort((a, b) => b.visits - a.visits || b.firstTouch - a.firstTouch || a.value.localeCompare(b.value)),
+    })),
+    untagged: sinceDays.length
+      ? {
+          sessions: sum("sessions"),
+          visits: Math.max(0, sum("sessions") - sum("utm_tagged")),
+          picked: Math.max(0, sum("picked") - sum("utm_tagged_picked")),
+          players: Number(out[list.length * 2]) || 0,
+        }
+      : null,
   };
 }

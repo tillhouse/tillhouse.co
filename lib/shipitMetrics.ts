@@ -1,3 +1,4 @@
+import { OTHER, sortKeys, splitPair } from "./shipitUtm";
 import { CONCEPTS, FINDS, MILESTONES, MODES, MODE_LABELS, PROMO_TARGETS, SOURCES, type History } from "./shipitStats";
 
 // What the Trends tab of /shipit/stats can chart, and its preset choices.
@@ -29,6 +30,7 @@ const METRICS: Metric[] = [
   m("sessions", "Sessions", "Audience", false),
   m("picked", "Sessions that started a game", "Audience"),
   m("resumed", "Sessions with a saved game waiting", "Audience"),
+  m("utm_tagged", "Sessions from tagged links (utm_*)", "Audience"),
   m("minutes", "Minutes played", "Play time", false, "minutes"),
   ...MODES.map((x) => m(`min_${x}`, `${MODE_LABELS[x]} minutes`, "Play time", false, "minutes")),
   m("avg", "Average minutes per session", "Play time", false, "average"),
@@ -62,10 +64,43 @@ export const PRESETS: Preset[] = [
   { id: "where", label: "Where people play", metrics: ["src_site", "src_itch", "src_newgrounds", "src_gamejolt", "src_other"] },
 ];
 
+/** Label for a UTM tag value; OTHER is the overflow bucket. */
+export const utmLabel = (v: string) => (v === OTHER ? "other (over the cap)" : v);
+
+/**
+ * Visits for each UTM tag that has any in the range ("v:utm_source=lenny"), grouped
+ * by key. Found in the day counters, so a new tag needs no code change.
+ */
+function utmMetrics(h: History): Metric[] {
+  const tags = new Set<string>();
+  for (const d of h.days) for (const f of Object.keys(d.counts)) if (f.startsWith("v:")) tags.add(f.slice(2));
+  const byKey = new Map<string, string[]>();
+  for (const tag of Array.from(tags)) {
+    const { key } = splitPair(tag);
+    byKey.set(key, [...(byKey.get(key) ?? []), tag]);
+  }
+  return sortKeys(Array.from(byKey.keys())).flatMap((key) =>
+    byKey
+      .get(key)!
+      .sort()
+      .map((tag) => m(`v:${tag}`, `Visits: ${key === OTHER ? "other keys" : `${key}=${utmLabel(splitPair(tag).value)}`}`, `Sources (${key === OTHER ? "other keys" : key})`, false)),
+  );
+}
+
+/** The fixed presets, plus "Sources": the utm_source values with the most visits in the range. */
+export function presetsFor(series: Series[]): Preset[] {
+  const top = series
+    .filter((x) => x.id.startsWith("v:utm_source=") && (x.total ?? 0) > 0)
+    .sort((a, b) => (b.total ?? 0) - (a.total ?? 0))
+    .slice(0, 6)
+    .map((x) => x.id);
+  return top.length ? [...PRESETS, { id: "sources", label: "Sources (utm_source)", metrics: top }] : PRESETS;
+}
+
 /** Every metric with its daily values over the range. */
 export function seriesFor(h: History): Series[] {
   const sum = (id: string) => h.days.reduce((a, d) => a + (d.counts[id] ?? 0), 0);
-  return METRICS.map((x) => {
+  return [...METRICS, ...utmMetrics(h)].map((x) => {
     if (x.id === "avg") {
       const sessions = sum("sessions");
       return {

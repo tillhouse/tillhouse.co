@@ -1,8 +1,21 @@
 import type { Metadata } from "next";
 import { Section } from "@/components/Section";
 import Link from "next/link";
-import { PRESETS, readRange, seriesFor } from "@/lib/shipitMetrics";
-import { FIND_GROUPS, MODE_LABELS, readFinds, readHistory, readStats, storeConfigured, type FindStats, type ModeStats, type Stats } from "@/lib/shipitStats";
+import { presetsFor, readRange, seriesFor, utmLabel, type Range } from "@/lib/shipitMetrics";
+import {
+  FIND_GROUPS,
+  MODE_LABELS,
+  readFinds,
+  readHistory,
+  readStats,
+  readUtm,
+  storeConfigured,
+  type FindStats,
+  type ModeStats,
+  type Stats,
+  type UtmStats,
+} from "@/lib/shipitStats";
+import { OTHER } from "@/lib/shipitUtm";
 import { Trends } from "./Trends";
 
 // Private Ship It! engagement stats. middleware.ts only serves this page to a
@@ -208,9 +221,135 @@ function Discoveries({ f }: { f: FindStats }) {
   );
 }
 
+const pill = (on: boolean) =>
+  `rounded-full border px-3 py-1 text-sm ${on ? "border-accent bg-accent text-white" : "border-gray-300 bg-white text-gray-700 hover:border-gray-400"}`;
+
+/** 7 / 30 / 90 days or custom dates, as plain links and a GET form (the page reloads, like Trends). */
+function RangePicker({ tab, range }: { tab: string; range: Range }) {
+  const from = range.dates[0];
+  const to = range.dates[range.dates.length - 1];
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {[7, 30, 90].map((d) => (
+        <Link key={d} href={`/shipit/stats?tab=${tab}&days=${d}`} scroll={false} prefetch={false} className={pill(range.days === d)} aria-current={range.days === d ? "true" : undefined}>
+          {d} days
+        </Link>
+      ))}
+      <form action="/shipit/stats" method="get" className="flex flex-wrap items-center gap-2 text-sm text-gray-700 sm:ml-2">
+        <input type="hidden" name="tab" value={tab} />
+        <input type="date" name="from" aria-label="From" defaultValue={from} min={range.min} max={range.today} required className="rounded border border-gray-300 bg-white px-2 py-1" />
+        <span>to</span>
+        <input type="date" name="to" aria-label="To" defaultValue={to} min={range.min} max={range.today} required className="rounded border border-gray-300 bg-white px-2 py-1" />
+        <button type="submit" className={pill(range.days === null)}>
+          Use these dates
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function Num({ n, of }: { n: number; of?: number }) {
+  return (
+    <td className="py-1.5 pl-3 text-right tabular-nums text-gray-900">
+      {n}
+      {of !== undefined && <span className="text-gray-500"> ({pct(n, of)})</span>}
+    </td>
+  );
+}
+
+function SourceTable({ children, first }: { children: React.ReactNode; first: string }) {
+  return (
+    <div className="mt-3 overflow-x-auto">
+      <table className="w-full min-w-[36rem] text-sm">
+        <thead>
+          <tr className="border-b border-gray-200 text-left text-gray-500">
+            <th className="py-1.5 pr-3 font-medium">{first}</th>
+            <th className="py-1.5 pl-3 text-right font-medium">Visits</th>
+            <th className="py-1.5 pl-3 text-right font-medium">Players</th>
+            <th className="py-1.5 pl-3 text-right font-medium">First-touch players</th>
+            <th className="py-1.5 pl-3 text-right font-medium">Picked a mode</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-100">{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+function Sources({ u, range }: { u: UtmStats; range: Range }) {
+  const source = u.keys.find((k) => k.key === "utm_source");
+  const rest = u.keys.filter((k) => k.key !== "utm_source");
+  const trends = range.days ? `days=${range.days}` : `from=${range.dates[0]}&to=${range.dates[range.dates.length - 1]}`;
+  return (
+    <>
+      <RangePicker tab="sources" range={range} />
+      <p className="mt-4 text-sm text-gray-500">
+        Visits that arrived on a link tagged with utm_* parameters (like ?utm_source=lenny), on this site only: copies on itch.io and other game sites run in a
+        frame without the tags, so they count as untagged. <strong className="font-medium text-gray-700">Visits</strong> are sessions that arrived with the
+        tag; <strong className="font-medium text-gray-700">players</strong> are the unique browsers among them; <strong className="font-medium text-gray-700">first-touch players</strong>{" "}
+        played in these dates and first arrived with this tag, on any visit since; <strong className="font-medium text-gray-700">picked a mode</strong> is the
+        share of visits that started or continued a game.
+        {u.since ? ` Recorded since ${u.since}.` : " Nothing recorded yet."}
+      </p>
+
+      <H2>utm_source</H2>
+      <SourceTable first="Source">
+        {(source?.rows ?? []).map((r) => (
+          <tr key={r.value}>
+            <td className="max-w-[16rem] truncate py-1.5 pr-3 text-gray-700">{utmLabel(r.value)}</td>
+            <Num n={r.visits} />
+            <Num n={r.players} />
+            <Num n={r.firstTouch} />
+            <Num n={r.picked} of={r.visits} />
+          </tr>
+        ))}
+        {u.untagged && (
+          <tr>
+            <td className="py-1.5 pr-3 italic text-gray-500">untagged</td>
+            <Num n={u.untagged.visits} />
+            <Num n={u.untagged.players} />
+            <td className="py-1.5 pl-3 text-right text-gray-400">–</td>
+            <Num n={u.untagged.picked} of={u.untagged.visits} />
+          </tr>
+        )}
+      </SourceTable>
+      {u.untagged && (
+        <Note>
+          Untagged: all sessions minus tagged ones, from {u.since} on ({u.untagged.sessions} sessions in all). Includes old game builds and itch.io.
+        </Note>
+      )}
+      {(source?.rows.length ?? 0) > 0 && (
+        <p className="mt-2 text-sm">
+          <Link href={`/shipit/stats?tab=trends&${trends}&metrics=${source!.rows.slice(0, 6).map((r) => `v:utm_source=${r.value}`).join(",")}`} className="font-medium text-accent hover:underline">
+            Chart the top sources over time
+          </Link>
+        </p>
+      )}
+
+      {rest.map((k) => (
+        <section key={k.key}>
+          <H2>{k.key === OTHER ? "Other keys (over the cap)" : k.key}</H2>
+          <SourceTable first="Value">
+            {k.rows.map((r) => (
+              <tr key={r.value}>
+                <td className="max-w-[16rem] truncate py-1.5 pr-3 text-gray-700">{utmLabel(r.value)}</td>
+                <Num n={r.visits} />
+                <Num n={r.players} />
+                <Num n={r.firstTouch} />
+                <Num n={r.picked} of={r.visits} />
+              </tr>
+            ))}
+          </SourceTable>
+        </section>
+      ))}
+    </>
+  );
+}
+
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "trends", label: "Trends" },
+  { id: "sources", label: "Sources" },
   { id: "discoveries", label: "Easter eggs" },
   { id: "agency", label: "Agency" },
   { id: "startup", label: "Startup" },
@@ -228,8 +367,12 @@ async function TabBody({ tab, q }: { tab: TabId; q: Query }) {
     const series = seriesFor(history);
     const asked = one("metrics");
     const known = new Set(series.map((x) => x.id));
-    const initial = asked === undefined ? PRESETS[0].metrics : Array.from(new Set(asked.split(","))).filter((id) => known.has(id));
-    return <Trends series={series} presets={PRESETS} range={range} since={history.since} initial={initial} />;
+    const initial = asked === undefined ? presetsFor(series)[0].metrics : Array.from(new Set(asked.split(","))).filter((id) => known.has(id));
+    return <Trends series={series} presets={presetsFor(series)} range={range} since={history.since} initial={initial} />;
+  }
+  if (tab === "sources") {
+    const range = readRange({ days: one("days"), from: one("from"), to: one("to") });
+    return <Sources u={await readUtm(range.dates)} range={range} />;
   }
   if (tab === "discoveries") return <Discoveries f={await readFinds()} />;
   const s = await readStats();
