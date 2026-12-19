@@ -10,7 +10,10 @@
 // 'start' and 'beat' also say where the game ran (src): this site, or a copy
 // uploaded to itch.io, Newgrounds or Game Jolt, which posts here from its own domain.
 //   promo  a click on a maker link or a Share button (spot: title, menu,
-//          end or watermark; target: verdancy, authmonster, moonfoot, tillhouse, share or kofi)
+//          end or watermark; target: verdancy, authmonster, moonfoot, tillhouse, share or kofi).
+//          spot 'card' is a shareable newspaper or incident card (card: its share id
+//          from lib/shipitNews.json): shown once a visit ('seen'), Share opened, or
+//          sent to X, Threads, LinkedIn, the clipboard or the phone's share sheet.
 //   find   the first time in a visit that the player opens an optional feature or
 //          stumbles on an easter egg (FINDS below)
 // 'start' can also carry the UTM tags the visit arrived with (utm) and the first
@@ -26,6 +29,7 @@
 // KV_REST_API_URL / KV_REST_API_TOKEN (older setups: UPSTASH_REDIS_REST_*).
 // Without them, events are accepted and dropped, and the stats page says so.
 
+import { NEWS } from "./shipitNewsData";
 import { applyCaps, pairId, parseUtm, sortKeys, splitPair, type TagState, type UtmTag } from "./shipitUtm";
 
 const URL_ = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
@@ -63,6 +67,19 @@ export const PROMO_TARGETS = [
   { id: "tillhouse", label: "tillhouse.co" },
   { id: "kofi", label: "Ko-fi (tip)" },
 ] as const;
+/** What a shareable card reports (ship-it src/telemetry.ts reportCard). */
+export const CARD_TARGETS = [
+  { id: "seen", label: "Shown" },
+  { id: "share", label: "Share opened" },
+  { id: "x", label: "X" },
+  { id: "threads", label: "Threads" },
+  { id: "linkedin", label: "LinkedIn" },
+  { id: "copy", label: "Copy" },
+  { id: "native", label: "Phone share sheet" },
+] as const;
+type CardTarget = (typeof CARD_TARGETS)[number]["id"];
+const CARD_TARGET_IDS = new Set<string>(CARD_TARGETS.map((x) => x.id));
+const isCardId = (v: unknown): v is string => typeof v === "string" && Object.prototype.hasOwnProperty.call(NEWS.cards, v);
 type PromoSpot = (typeof PROMO_SPOTS)[number]["id"];
 type PromoTarget = (typeof PROMO_TARGETS)[number]["id"];
 const PROMO_SPOT_IDS = new Set<string>(PROMO_SPOTS.map((x) => x.id));
@@ -210,6 +227,7 @@ const K = {
   modeMilestones: (m: Mode) => `shipit:milestones:${m}`, // hash: milestone id -> count
   concepts: "shipit:concepts", // hash: concept id -> new startups
   promo: "shipit:promo", // hash: "<spot>:<target>" -> clicks
+  cards: "shipit:cards", // hash: "<card id>:<card target>" -> count
   sources: "shipit:sources", // hash: "<src>:sessions" / "<src>:minutes"
   sourcePlayers: (src: string) => `shipit:players:src:${src}`, // HyperLogLog
   finds: "shipit:finds", // hash: find id -> visits it was found in
@@ -269,6 +287,7 @@ export type GameEvent =
   | { t: "beat"; sid: string; mode?: Mode; src: Source }
   | { t: "m"; sid: string; id: string; mode?: Mode }
   | { t: "promo"; sid: string; spot: PromoSpot; target: PromoTarget }
+  | { t: "card"; sid: string; card: string; target: CardTarget }
   | { t: "find"; sid: string; pid: string; id: string };
 
 /** Checks an untrusted request body. Returns null if it isn't a valid event. */
@@ -284,6 +303,9 @@ export function parseEvent(body: unknown): GameEvent | null {
   if (b.t === "play" && mode && typeof b.pid === "string" && ID.test(b.pid) && (b.kind === "new" || b.kind === "continue")) {
     const concept = mode === "startup" && b.kind === "new" && typeof b.concept === "string" && CONCEPT_IDS.has(b.concept) ? b.concept : undefined;
     return { t: "play", sid: b.sid, pid: b.pid, mode, kind: b.kind, finds: v >= 3, ...(concept ? { concept } : {}) };
+  }
+  if (b.t === "promo" && b.spot === "card" && isCardId(b.card) && typeof b.target === "string" && CARD_TARGET_IDS.has(b.target)) {
+    return { t: "card", sid: b.sid, card: b.card, target: b.target as CardTarget };
   }
   if (b.t === "promo" && typeof b.spot === "string" && PROMO_SPOT_IDS.has(b.spot) && typeof b.target === "string" && PROMO_TARGET_IDS.has(b.target)) {
     return { t: "promo", sid: b.sid, spot: b.spot as PromoSpot, target: b.target as PromoTarget };
@@ -369,6 +391,15 @@ export async function record(e: GameEvent): Promise<void> {
     await pipeline([
       ["HINCRBY", K.promo, `${e.spot}:${e.target}`, 1],
       ["HINCRBY", K.day(d), `promo_${e.target}`, 1],
+      ["EXPIRE", K.day(d), DAY_TTL],
+    ]);
+    return;
+  }
+
+  if (e.t === "card") {
+    await pipeline([
+      ["HINCRBY", K.cards, `${e.card}:${e.target}`, 1],
+      ["HINCRBY", K.day(d), `card_${e.target}`, 1],
       ["EXPIRE", K.day(d), DAY_TTL],
     ]);
     return;
@@ -463,6 +494,8 @@ export interface Stats {
   sources: { id: string; label: string; sessions: number; players: number; minutes: number }[];
   /** Maker-link and Share clicks, by where they were shown. */
   promo: { spot: string; label: string; clicks: { target: string; label: string; count: number }[] }[];
+  /** Shareable cards: showings, Share opens and sends, most-shared first. */
+  cards: { id: string; headline: string; mode: string; counts: Record<string, number>; sent: number }[];
   /** Milestones recorded before the game reported modes (all labels, both modes). */
   legacy: { id: string; label: string; count: number }[];
 }
@@ -478,6 +511,7 @@ export async function readStats(): Promise<Stats> {
     ...MODES.flatMap((m): Cmd[] => [["HGETALL", K.mode(m)], ["PFCOUNT", K.modePlayers(m)], ["HGETALL", K.modeMilestones(m)]]),
     ["HGETALL", K.sources],
     ...SOURCES.map((x): Cmd => ["PFCOUNT", K.sourcePlayers(x.id)]),
+    ["HGETALL", K.cards],
   ]);
   const totals = hash(out[0]);
   const reached = hash(out[2]);
@@ -503,6 +537,15 @@ export async function readStats(): Promise<Stats> {
   for (const m of MODES) for (const x of MILESTONES[m]) if (!legacyLabels.has(x.id)) legacyLabels.set(x.id, x.label);
   const srcBase = 6 + MODES.length * 3;
   const srcHash = hash(out[srcBase]);
+  const cardHash = hash(out[srcBase + 1 + SOURCES.length]);
+  const cards = Object.entries(NEWS.cards)
+    .map(([id, c]) => {
+      const counts = Object.fromEntries(CARD_TARGETS.map((t) => [t.id, cardHash[`${id}:${t.id}`] ?? 0]));
+      const sent = counts.x + counts.threads + counts.linkedin + counts.copy + counts.native;
+      return { id, headline: c.headline, mode: c.mode, counts, sent };
+    })
+    .filter((c) => c.counts.seen > 0 || c.counts.share > 0)
+    .sort((a, b) => b.sent - a.sent || b.counts.share - a.counts.share || b.counts.seen - a.counts.seen);
   return {
     sessions: totals.sessions ?? 0,
     resumed: totals.resumed ?? 0,
@@ -525,6 +568,7 @@ export async function readStats(): Promise<Stats> {
       label: sp.label,
       clicks: PROMO_TARGETS.map((t) => ({ target: t.id, label: t.label, count: promo[`${sp.id}:${t.id}`] ?? 0 })),
     })),
+    cards,
     legacy: Array.from(legacyLabels).filter(([id]) => (legacy[id] ?? 0) > 0).map(([id, label]) => ({ id, label, count: legacy[id] })),
   };
 }
