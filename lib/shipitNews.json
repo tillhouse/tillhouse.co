@@ -1,0 +1,810 @@
+{
+  "v": 1,
+  "cards": {
+    "firstShip": {
+      "mode": "agency",
+      "kind": "milestone",
+      "paper": "The Daily Commit",
+      "headline": "LOCAL FOUNDER SHIPS FIRST SITE",
+      "body": "Witnesses describe the launch as \"on time-ish\" and \"surprisingly not on fire.\" You can now counter-offer on leads."
+    },
+    "bank5k": {
+      "mode": "agency",
+      "kind": "milestone",
+      "paper": "The Daily Commit",
+      "headline": "GARAGE STARTUP HAS ACTUAL SAVINGS",
+      "body": "Five thousand dollars, in a real account, on purpose. You can afford help now. The garage has room for exactly one more desk."
+    },
+    "firstHire": {
+      "mode": "agency",
+      "kind": "milestone",
+      "paper": "The Daily Commit",
+      "headline": "ONE-PERSON AGENCY BECOMES TWO-PERSON AGENCY",
+      "body": "The new hire starts today. A second desk, a second mug, twice the commits. Experts call it “a team.” Next: bank $10,000 and the garage starts to feel small."
+    },
+    "garageDone": {
+      "mode": "agency",
+      "kind": "milestone",
+      "paper": "The Daily Commit",
+      "headline": "GARAGE AGENCY OUTGROWS GARAGE",
+      "body": "Ten thousand banked and a team at your back. A landlord called about an office floor across town: big windows, desks for a team of six, rent to match. Sign the lease whenever you’re ready."
+    },
+    "studio": {
+      "mode": "agency",
+      "kind": "milestone",
+      "paper": "The Daily Commit",
+      "headline": "GARAGE AGENCY MOVES INTO REAL OFFICE",
+      "body": "Exposed brick. A door that isn’t a garage door. Witnesses report the founder stroking the walls and whispering “we have a kitchen”. You can hire designers and marketers now, and buy things for the office."
+    },
+    "team4": {
+      "mode": "agency",
+      "kind": "milestone",
+      "paper": "The Daily Commit",
+      "headline": "STUDIO HAS A TEAM NOW, AND A GROUP CHAT",
+      "body": "Four people, one coffee machine, and a Slack channel called #random that is 90% bunny photos. Someone has suggested “values”. Bigger clients are calling."
+    },
+    "rep3": {
+      "mode": "agency",
+      "kind": "milestone",
+      "paper": "The Daily Commit",
+      "headline": "LOCAL STUDIO NOW “KIND OF A BIG DEAL”",
+      "body": "Three stars. Clients mention you at dinner parties. A recruiter on LinkedIn called you a “thought leader” and you didn’t correct them."
+    },
+    "bank100k": {
+      "mode": "agency",
+      "kind": "milestone",
+      "paper": "The Daily Commit",
+      "headline": "STUDIO HITS SIX FIGURES IN THE BANK",
+      "body": "One hundred thousand dollars. Investors have started “just checking in”. A commercial landlord has a whole building with your name on it (well, a sticky note with your name on it). Take it whenever you’re ready."
+    },
+    "empire": {
+      "mode": "agency",
+      "kind": "milestone",
+      "paper": "The Daily Commit",
+      "headline": "LOCAL STUDIO NOW OCCUPIES ENTIRE BUILDING",
+      "body": "Glass walls. A server room that hums. A lobby with a fiddle-leaf fig nobody knows how to water. Enterprise clients are calling, investors are circling, and the board meetings are about to get interesting."
+    },
+    "enterpriseShip": {
+      "mode": "agency",
+      "kind": "milestone",
+      "paper": "The Daily Commit",
+      "headline": "STUDIO LANDS GIANT CLIENT, SURVIVES 400 MEETINGS",
+      "body": "An enterprise launch: forty stakeholders, one sign-off, and a project codename nobody can pronounce. Your reputation is now “the people who ship”."
+    },
+    "productHit": {
+      "mode": "agency",
+      "kind": "milestone",
+      "paper": "The Daily Commit",
+      "headline": "AGENCY’S SIDE PROJECT OUTEARNS THE AGENCY",
+      "body": "Ten thousand dollars a week, every week, while you sleep. Client work starts to look like a hobby. Somewhere, a venture capitalist feels a disturbance."
+    },
+    "bank1m": {
+      "mode": "agency",
+      "kind": "milestone",
+      "paper": "The Daily Commit",
+      "headline": "FORMER GARAGE NOW WORTH A MILLION DOLLARS",
+      "body": "A million dollars. The garage has a plaque now. The cat has an assistant."
+    },
+    "agencyOfYear": {
+      "mode": "agency",
+      "kind": "milestone",
+      "paper": "The Daily Commit",
+      "headline": "AGENCY OF THE YEAR",
+      "body": "Five stars, two million earned, and a trophy shaped like a rocket. You started in a garage with $2,000 and a laptop. Look at you now. (The game keeps going as long as you do.)"
+    },
+    "suSignups": {
+      "mode": "startup",
+      "kind": "milestone",
+      "paper": "The Burn Rate",
+      "headline": "GARAGE STARTUP HAS USERS, PLURAL; MOTHER UNIMPRESSED",
+      "body": "Real people signed up for {name}. At least two of them aren’t related to you. Analysts call it “traction”; your mum calls it “nice, dear.”"
+    },
+    "suFirstPaying": {
+      "mode": "startup",
+      "kind": "milestone",
+      "paper": "The Burn Rate",
+      "headline": "STRANGER PAYS FOR {NAME}, APPARENTLY ON PURPOSE",
+      "body": "A stranger typed in their card number and pressed the button. You screenshotted the receipt. Paying customers come with opinions now: watch for their cards."
+    },
+    "suFirstHire": {
+      "mode": "startup",
+      "kind": "milestone",
+      "paper": "The Burn Rate",
+      "headline": "{NAME} HIRES EMPLOYEE NO. 1",
+      "body": "The new hire starts Monday with a laptop, a lanyard and full access to the snack drawer, which is a drawer. Payroll is a thing you do now."
+    },
+    "suGarageExit": {
+      "mode": "startup",
+      "kind": "milestone",
+      "paper": "The Burn Rate",
+      "headline": "{NAME} IS “DEFAULT ALIVE,” SOURCES CONFIRM",
+      "body": "Real fit, real revenue, still in a garage. Founders across the city are rewriting their professional bios out of spite."
+    },
+    "suIncubator": {
+      "mode": "startup",
+      "kind": "milestone",
+      "paper": "The Burn Rate",
+      "headline": "{NAME} MOVES OUT OF GARAGE, INTO BEANBAG",
+      "body": "A real desk (shared), a kombucha tap (contested) and a wall of sticky notes that say “PIVOT?” {name} now has room for a team of six. Neighbours report fewer extension cords."
+    },
+    "suPreSeed": {
+      "mode": "startup",
+      "kind": "milestone",
+      "paper": "The Burn Rate",
+      "headline": "ANGELS DESCEND ON LOCAL GARAGE, ASK ABOUT PARKING",
+      "body": "{name} has raised a pre-seed round from people who describe themselves as “operators.” The founder now has a board, a group chat and a quarterly target. Sources say the garage door was opened ceremonially."
+    },
+    "suSeed": {
+      "mode": "startup",
+      "kind": "milestone",
+      "paper": "The Burn Rate",
+      "headline": "{NAME} RAISES SEED, IMMEDIATELY BUYS BEANBAGS",
+      "body": "A seed round, a real board and a banner that says “WE’RE A ROCKET SHIP.” Analysts note the rocket is still in a garage. The Incubator has a desk waiting."
+    },
+    "suSeriesA": {
+      "mode": "startup",
+      "kind": "milestone",
+      "paper": "The Burn Rate",
+      "headline": "{NAME} RAISES SERIES A, DESCRIBES ITSELF AS “A PLATFORM”",
+      "body": "Ten million dollars, a bigger board and a press release that uses the word “ecosystem” three times. The kombucha tap has been upgraded to two kombucha taps."
+    },
+    "suHq": {
+      "mode": "startup",
+      "kind": "milestone",
+      "paper": "The Burn Rate",
+      "headline": "{NAME} TAKES WHOLE BUILDING; INSTALLS GONG",
+      "body": "A lobby logo wall, a gong for every closed deal and a nap pod that nobody has ever used. Industry watchers say {name} has “arrived,” mostly because of the gong."
+    },
+    "suAddOn": {
+      "mode": "startup",
+      "kind": "milestone",
+      "paper": "The Burn Rate",
+      "headline": "{NAME} IS NOW “A SUITE”",
+      "body": "One product was a company. Two products is a suite, a platform and, according to the founder’s new bio, “an ecosystem.” The team is now building two things with the same people."
+    },
+    "suSeriesB": {
+      "mode": "startup",
+      "kind": "milestone",
+      "paper": "The Burn Rate",
+      "headline": "{NAME} RAISES SERIES B; FOUNDER OWNS “A MEANINGFUL MINORITY”",
+      "body": "Forty million dollars from a growth fund that only wants to talk about the IPO. The founder’s slice is smaller, the pie is much bigger, and the gong is rung twice."
+    },
+    "scene.allNighter": {
+      "mode": "agency",
+      "kind": "scene",
+      "paper": "The Daily Commit",
+      "headline": "FOUNDER FALLS ASLEEP ON KEYBOARD, WRITES 4,000 J’S",
+      "body": "You put your head down “for a second”. You are now asleep on the keyboard. jjjjjjjjjjjjjjjj"
+    },
+    "scene.angry.0": {
+      "mode": "agency",
+      "kind": "scene",
+      "paper": "The Daily Commit",
+      "headline": "CLIENT CAN’T FIND WEBSITE, SEARCHES FOR IT ON SEARCH BAR INSIDE SEARCH BAR",
+      "body": "Subject: URGENT!!! — {contact} can't find the site. (They are typing the URL into a search bar on another search bar.)"
+    },
+    "scene.angry.1": {
+      "mode": "agency",
+      "kind": "scene",
+      "paper": "The Daily Commit",
+      "headline": "CLIENT EXPECTED “A LOT OF THINGS, HONESTLY”",
+      "body": "{contact} from {company}: \"I expected more progress by now. I expected a lot of things, honestly.\""
+    },
+    "scene.angry.2": {
+      "mode": "agency",
+      "kind": "scene",
+      "paper": "The Daily Commit",
+      "headline": "CLIENT REPLIES ALL TO INVOICE WITH ONE WORD",
+      "body": "{contact} replied-all to your invoice with a single word: \"Explain.\""
+    },
+    "scene.angry.3": {
+      "mode": "agency",
+      "kind": "scene",
+      "paper": "The Daily Commit",
+      "headline": "LOCAL CLIENT HAS NO INDOOR VOICE",
+      "body": "{contact} writes in ALL CAPS. Nothing is wrong. It's just how they feel today."
+    },
+    "scene.angry.4": {
+      "mode": "agency",
+      "kind": "scene",
+      "paper": "The Daily Commit",
+      "headline": "{COMPANY} DECLARES WAR ON THE COLOR GREEN",
+      "body": "{contact}: \"My spouse doesn't like the green. I don't like the green. Who chose the green?\""
+    },
+    "scene.angry.5": {
+      "mode": "agency",
+      "kind": "scene",
+      "paper": "The Daily Commit",
+      "headline": "VOICEMAIL: FOUR MINUTES OF SIGHING",
+      "body": "{company} has forwarded you a voicemail. It is four minutes of sighing."
+    },
+    "incident.bug.0": {
+      "mode": "agency",
+      "kind": "incident",
+      "paper": "The Daily Commit",
+      "headline": "CLIENT EMBRACES $NaN AS CURRENCY",
+      "body": "The {company} staging site shows every price as $NaN. {contact} thinks it's a new currency."
+    },
+    "incident.scope.1": {
+      "mode": "agency",
+      "kind": "incident",
+      "paper": "The Daily Commit",
+      "headline": "CLIENT DEMANDS PARALLAX LLAMA",
+      "body": "{contact} saw a competitor's site with a parallax llama. They would like a parallax llama."
+    },
+    "incident.angry.5": {
+      "mode": "agency",
+      "kind": "incident",
+      "paper": "The Daily Commit",
+      "headline": "VOICEMAIL: FOUR MINUTES OF SIGHING",
+      "body": "{company} has forwarded you a voicemail. It is four minutes of sighing."
+    },
+    "incident.outage.3": {
+      "mode": "agency",
+      "kind": "incident",
+      "paper": "The Daily Commit",
+      "headline": "SITE DOWN AFTER FOUNDER RENAMES “do_not_rename”",
+      "body": "{name} is down because you renamed a file called \"do_not_rename\"."
+    },
+    "incident.suBug.4": {
+      "mode": "startup",
+      "kind": "incident",
+      "paper": "The Burn Rate",
+      "headline": "USERS AGE 56 YEARS OVERNIGHT",
+      "body": "Everyone’s birthday in {name} is now 1 January 1970. They are very old and very upset."
+    },
+    "incident.suOutage.3": {
+      "mode": "startup",
+      "kind": "incident",
+      "paper": "The Burn Rate",
+      "headline": "APP DOWN AFTER FOUNDER RENAMES “do_not_rename”",
+      "body": "{name} is down because you renamed a file called “do_not_rename”."
+    }
+  },
+  "leads": {
+    "crumb": {
+      "company": "Crumb & Co. Bakery",
+      "contact": "Odette"
+    },
+    "drip": {
+      "company": "Drip Doctor Plumbing",
+      "contact": "Sal"
+    },
+    "paws": {
+      "company": "Paws & Reflect Dog Spa",
+      "contact": "Marisol"
+    },
+    "league": {
+      "company": "Hilltop Little League",
+      "contact": "Coach Bev"
+    },
+    "fern": {
+      "company": "Velvet Fern Florist",
+      "contact": "Ines"
+    },
+    "torque": {
+      "company": "Torque Brothers Auto",
+      "contact": "Ray"
+    },
+    "noodle": {
+      "company": "Midnight Noodle Bar",
+      "contact": "Kenji"
+    },
+    "knits": {
+      "company": "Kindred Knits Yarn Shop",
+      "contact": "Agnes"
+    },
+    "library": {
+      "company": "Lantern Street Library Friends",
+      "contact": "Mr. Okafor"
+    },
+    "peak": {
+      "company": "Peak Form Fitness",
+      "contact": "Dax"
+    },
+    "rosie": {
+      "company": "Rosie's Window Washing",
+      "contact": "Rosie"
+    },
+    "spoon": {
+      "company": "The Gilded Spoon Catering",
+      "contact": "Philippa"
+    },
+    "tutor": {
+      "company": "Byte-Size Tutoring",
+      "contact": "Noor"
+    },
+    "bramble": {
+      "company": "Bramble Farm Veggie Boxes",
+      "contact": "Wes"
+    },
+    "sunny": {
+      "company": "Sunny Side Daycare",
+      "contact": "Tamsin"
+    },
+    "fran": {
+      "company": "Fix-It Fran's Handyman",
+      "contact": "Fran"
+    },
+    "pepper": {
+      "company": "Ghost Pepper Hot Sauce",
+      "contact": "Remy"
+    },
+    "thrift": {
+      "company": "Second Act Thrift",
+      "contact": "Gloria"
+    },
+    "dental": {
+      "company": "Clearwater Dental",
+      "contact": "Dr. Ames"
+    },
+    "tools": {
+      "company": "Neighborhood Tool Library",
+      "contact": "Priyanka"
+    },
+    "ollie": {
+      "company": "Ollie's Ice Cream Truck",
+      "contact": "Ollie"
+    },
+    "stitch": {
+      "company": "Stitch Lab Tailoring",
+      "contact": "Mina"
+    },
+    "kettle": {
+      "company": "Copper Kettle Tea Room",
+      "contact": "Harold"
+    },
+    "grit": {
+      "company": "Grit & Grain Woodshop",
+      "contact": "Jo"
+    },
+    "comics": {
+      "company": "Pocket Planet Comics",
+      "contact": "Deshawn"
+    },
+    "realty": {
+      "company": "Maple Lane Realty",
+      "contact": "Brenda"
+    },
+    "bikes": {
+      "company": "Two Wheels Bike Repair",
+      "contact": "Felix"
+    },
+    "harbor": {
+      "company": "Harbor Light Food Pantry",
+      "contact": "Pastor Lyle"
+    },
+    "bloom": {
+      "company": "Bloom Yoga Studio",
+      "contact": "Sage"
+    },
+    "dill": {
+      "company": "Big Dill Pickle Co.",
+      "contact": "Marty"
+    },
+    "echo": {
+      "company": "Echo Valley Music Lessons",
+      "contact": "Ruth"
+    },
+    "sparkle": {
+      "company": "Sparkle Paws Mobile Grooming",
+      "contact": "Jen"
+    },
+    "locks": {
+      "company": "Ironclad Locksmiths",
+      "contact": "Viktor"
+    },
+    "fig": {
+      "company": "Fennel & Fig Meal Prep",
+      "contact": "Ada"
+    },
+    "rooftop": {
+      "company": "Rooftop Garden Collective",
+      "contact": "Theo"
+    },
+    "pixel": {
+      "company": "Polished Pixel Photography",
+      "contact": "Camille"
+    },
+    "bun": {
+      "company": "Bun Intended Burger Shack",
+      "contact": "Gus"
+    },
+    "willow": {
+      "company": "Willow Creek Vet",
+      "contact": "Dr. Patel"
+    },
+    "mosaic": {
+      "company": "Mosaic Health App",
+      "contact": "Priya"
+    },
+    "lanes": {
+      "company": "Pin Palace Lanes",
+      "contact": "Benny"
+    },
+    "moss": {
+      "company": "Moss & Stone Landscaping",
+      "contact": "Hector"
+    },
+    "owl": {
+      "company": "Night Owl Coffee Cart",
+      "contact": "Juno"
+    },
+    "grainline": {
+      "company": "Grainline Bakeries",
+      "contact": "Odette"
+    },
+    "parcelpup": {
+      "company": "ParcelPup",
+      "contact": "Bram"
+    },
+    "northwind": {
+      "company": "Northwind Wind Farms",
+      "contact": "Saoirse"
+    },
+    "ledgerly": {
+      "company": "Ledgerly",
+      "contact": "Simone"
+    },
+    "civicbus": {
+      "company": "Civic Transit Authority",
+      "contact": "Marisol"
+    },
+    "loomhaus": {
+      "company": "Loom & Haus",
+      "contact": "Pieter"
+    },
+    "medlark": {
+      "company": "Medlark Clinics",
+      "contact": "Dr. Ayodele"
+    },
+    "fintwig": {
+      "company": "Fintwig",
+      "contact": "Colette"
+    },
+    "harborline": {
+      "company": "Harborline Ferries",
+      "contact": "Gus"
+    },
+    "quartzy": {
+      "company": "Quartzy Labs",
+      "contact": "Imogen"
+    },
+    "stagelight": {
+      "company": "Stagelight Theaters",
+      "contact": "Rafael"
+    },
+    "greenfork": {
+      "company": "Greenfork Grocers",
+      "contact": "Thandiwe"
+    },
+    "vectorvault": {
+      "company": "Vector Vault",
+      "contact": "Kenji"
+    },
+    "atlaspeak": {
+      "company": "Atlas Peak Outfitters",
+      "contact": "Brynn"
+    },
+    "halcyon": {
+      "company": "Halcyon Hotels",
+      "contact": "Lucien"
+    },
+    "pinnacle": {
+      "company": "Pinnacle Insurance",
+      "contact": "Doreen"
+    },
+    "kidcode": {
+      "company": "KidCode Academy",
+      "contact": "Tomasz"
+    },
+    "tidewater": {
+      "company": "Tidewater Brewing Co.",
+      "contact": "Hollis"
+    },
+    "orbitly": {
+      "company": "Orbitly",
+      "contact": "Zara"
+    },
+    "crumbsy": {
+      "company": "Crumbsy",
+      "contact": "Mateo"
+    },
+    "foliobank": {
+      "company": "Folio Credit Union",
+      "contact": "Agnes"
+    },
+    "wanderlust": {
+      "company": "Wanderlust Tours",
+      "contact": "Kemal"
+    },
+    "snapgrid": {
+      "company": "SnapGrid",
+      "contact": "Lucy"
+    },
+    "brightbuild": {
+      "company": "Brightbuild Construction",
+      "contact": "Dolores"
+    },
+    "petalpost": {
+      "company": "Petal & Post Florists",
+      "contact": "Ines"
+    },
+    "summitvet": {
+      "company": "Summit Vet Partners",
+      "contact": "Dr. Halvorsen"
+    },
+    "ironleaf": {
+      "company": "Ironleaf Gyms",
+      "contact": "Marcus"
+    },
+    "quillpress": {
+      "company": "Quill Press Publishing",
+      "contact": "Beatrix"
+    },
+    "cartwheel": {
+      "company": "Cartwheel Toys",
+      "contact": "Penny"
+    },
+    "heliodesk": {
+      "company": "HelioDesk",
+      "contact": "Viktor"
+    },
+    "baylocal": {
+      "company": "Bay Local Credit Union",
+      "contact": "Ruth"
+    },
+    "roamly": {
+      "company": "Roamly Travel",
+      "contact": "Anouk"
+    },
+    "stackyard": {
+      "company": "Stackyard Lumber",
+      "contact": "Gord"
+    },
+    "lumenarts": {
+      "company": "Lumen Arts Center",
+      "contact": "Celeste"
+    },
+    "tallyho": {
+      "company": "Tally-Ho Accounting",
+      "contact": "Prakash"
+    },
+    "greenwheel": {
+      "company": "Greenwheel Scooters",
+      "contact": "Nadia"
+    },
+    "marrowbone": {
+      "company": "Marrowbone Restaurants",
+      "contact": "Chef Ottavio"
+    },
+    "podbay": {
+      "company": "Podbay Studios",
+      "contact": "Jun"
+    },
+    "keystonelaw": {
+      "company": "Keystone Law Group",
+      "contact": "Ms. Abernathy"
+    },
+    "plotline": {
+      "company": "Plotline",
+      "contact": "Imani"
+    },
+    "hopscotch": {
+      "company": "Hopscotch Rides",
+      "contact": "Dev"
+    },
+    "quillcraft": {
+      "company": "Quillcraft AI",
+      "contact": "Marguerite"
+    },
+    "fernbox": {
+      "company": "Fernbox",
+      "contact": "Theo"
+    },
+    "patchwork": {
+      "company": "Patchwork Health",
+      "contact": "Dr. Okafor"
+    },
+    "tinyhaul": {
+      "company": "TinyHaul",
+      "contact": "Bo"
+    },
+    "loopline": {
+      "company": "Loopline Audio",
+      "contact": "Kenji"
+    },
+    "brightdesk": {
+      "company": "Brightdesk",
+      "contact": "Aaliyah"
+    },
+    "saltwater": {
+      "company": "Saltwater Surf School",
+      "contact": "Mako"
+    },
+    "openshelf": {
+      "company": "OpenShelf",
+      "contact": "Priya"
+    },
+    "crumbtrail": {
+      "company": "Crumbtrail Analytics",
+      "contact": "Gus"
+    },
+    "wildroot": {
+      "company": "Wildroot Kombucha",
+      "contact": "Juniper"
+    },
+    "pawpass": {
+      "company": "PawPass",
+      "contact": "Rosalind"
+    },
+    "northstar": {
+      "company": "Northstar Tutoring",
+      "contact": "Malik"
+    },
+    "parcelpal": {
+      "company": "ParcelPal",
+      "contact": "Annika"
+    },
+    "seedling": {
+      "company": "Seedling Pay",
+      "contact": "Odalys"
+    },
+    "gigspot": {
+      "company": "GigSpot",
+      "contact": "Rafferty"
+    },
+    "mealmap": {
+      "company": "MealMap",
+      "contact": "Sunita"
+    },
+    "sprocket": {
+      "company": "Sprocket Robotics",
+      "contact": "Hal"
+    },
+    "quietly": {
+      "company": "Quietly",
+      "contact": "Wren"
+    },
+    "fieldnote": {
+      "company": "Fieldnote",
+      "contact": "Arturo"
+    },
+    "swapshop": {
+      "company": "SwapShop",
+      "contact": "Delphine"
+    },
+    "tutorbot": {
+      "company": "TutorBot",
+      "contact": "Ezra"
+    },
+    "drift": {
+      "company": "Drift Coffee Subscriptions",
+      "contact": "Lena"
+    },
+    "roomie": {
+      "company": "Roomie",
+      "contact": "Kwame"
+    },
+    "megamart": {
+      "company": "MegaMart",
+      "contact": "Gloria"
+    },
+    "stratobank": {
+      "company": "StratoBank",
+      "contact": "Mr. Pemberton"
+    },
+    "airwave": {
+      "company": "Airwave Airlines",
+      "contact": "Captain Diaz"
+    },
+    "omnimed": {
+      "company": "OmniMed Health",
+      "contact": "Dr. Feld"
+    },
+    "cityofnorth": {
+      "company": "City of Northport",
+      "contact": "Deputy Mayor Akiyama"
+    },
+    "voltcar": {
+      "company": "Volt Motors",
+      "contact": "Ingrid"
+    },
+    "streamly": {
+      "company": "Streamly",
+      "contact": "Kai"
+    },
+    "globalinsure": {
+      "company": "Global Insure Group",
+      "contact": "Mr. Okafor"
+    },
+    "learnwell": {
+      "company": "LearnWell University",
+      "contact": "Provost Lindqvist"
+    },
+    "fizzco": {
+      "company": "FizzCo Beverages",
+      "contact": "Brenda"
+    },
+    "quantumlogi": {
+      "company": "Quantum Logistics",
+      "contact": "Raj"
+    },
+    "hotelgrand": {
+      "company": "Grand Meridian Hotels",
+      "contact": "Mme. Laurent"
+    },
+    "orbitair": {
+      "company": "Orbit Air Cargo",
+      "contact": "Commander Vos"
+    },
+    "palisade": {
+      "company": "Palisade Bank",
+      "contact": "Mr. Whitcombe"
+    },
+    "northpeak": {
+      "company": "NorthPeak Telecom",
+      "contact": "Sigrid"
+    },
+    "hearthome": {
+      "company": "Hearth & Home Stores",
+      "contact": "Delia"
+    },
+    "vantage": {
+      "company": "Vantage Health Network",
+      "contact": "Dr. Ramaswamy"
+    },
+    "stellarsport": {
+      "company": "Stellar Sports League",
+      "contact": "Coach Brannigan"
+    },
+    "gridco": {
+      "company": "GridCo Energy",
+      "contact": "Tobias"
+    },
+    "learnloop": {
+      "company": "LearnLoop Online",
+      "contact": "Fatima"
+    },
+    "metrocity": {
+      "company": "Metro City Council",
+      "contact": "Councillor Ng"
+    },
+    "fableworks": {
+      "company": "Fableworks Games",
+      "contact": "Ines"
+    },
+    "titanmart": {
+      "company": "TitanMart Global",
+      "contact": "Ms. Castellanos"
+    },
+    "skyward": {
+      "company": "Skyward Airlines",
+      "contact": "Captain Oyelaran"
+    },
+    "meridianbank": {
+      "company": "Meridian Financial Group",
+      "contact": "Mr. Achterberg"
+    },
+    "streamhaus": {
+      "company": "StreamHaus Media",
+      "contact": "Rosalind"
+    },
+    "civitas": {
+      "company": "Civitas National Services",
+      "contact": "Director Okonkwo"
+    },
+    "orbitalcloud": {
+      "company": "Orbital Cloud",
+      "contact": "Priyanka"
+    },
+    "wellspring": {
+      "company": "Wellspring Pharmacies",
+      "contact": "Dr. Mbeki"
+    },
+    "hyperloop": {
+      "company": "Velocity Rail",
+      "contact": "Engineer Halloran"
+    }
+  }
+}

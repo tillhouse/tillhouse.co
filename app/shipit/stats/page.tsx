@@ -165,6 +165,48 @@ function Links({ s }: { s: Stats }) {
           ))}
         </div>
       ))}
+      <h3 className="mt-10 text-lg font-bold text-gray-900">Shared cards</h3>
+      <Note>
+        Newspaper and incident cards with a Share button, most-sent first. Shown counts once per visit. Sent is X, Threads, LinkedIn, Copy and the
+        phone&apos;s share sheet together; rank lines by sent per shown.
+      </Note>
+      {s.cards.length === 0 ? (
+        <p className="mt-3 text-sm text-gray-500">No shareable cards shown yet.</p>
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-left text-sm tabular-nums">
+            <thead className="text-gray-500">
+              <tr>
+                <th className="py-1 pr-3 font-medium">Card</th>
+                <th className="py-1 pr-3 font-medium">Shown</th>
+                <th className="py-1 pr-3 font-medium">Share</th>
+                <th className="py-1 pr-3 font-medium">Sent</th>
+                <th className="py-1 pr-3 font-medium">Sent / shown</th>
+                <th className="py-1 font-medium">X · Threads · LinkedIn · Copy · Sheet</th>
+              </tr>
+            </thead>
+            <tbody className="text-gray-900">
+              {s.cards.map((c) => (
+                <tr key={c.id} className="border-t border-gray-100">
+                  <td className="py-1 pr-3">
+                    <div className="font-medium">{c.headline}</div>
+                    <div className="text-xs text-gray-500">
+                      {c.id} · {c.mode}
+                    </div>
+                  </td>
+                  <td className="py-1 pr-3">{c.counts.seen}</td>
+                  <td className="py-1 pr-3">{c.counts.share}</td>
+                  <td className="py-1 pr-3">{c.sent}</td>
+                  <td className="py-1 pr-3">{pct(c.sent, c.counts.seen)}</td>
+                  <td className="py-1 text-gray-600">
+                    {c.counts.x} · {c.counts.threads} · {c.counts.linkedin} · {c.counts.copy} · {c.counts.native}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </>
   );
 }
