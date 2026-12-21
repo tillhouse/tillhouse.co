@@ -1,3 +1,4 @@
+import { checklistField, checklistNudges, checklistSteps } from "./shipitChecklist";
 import { OTHER, sortKeys, splitPair } from "./shipitUtm";
 import { CONCEPTS, FINDS, MILESTONES, MODES, MODE_LABELS, PROMO_TARGETS, SOURCES, type History } from "./shipitStats";
 
@@ -14,6 +15,8 @@ export interface Metric {
   unit: Unit;
   /** Only recorded daily since History.since; earlier days are unknown, not 0. */
   recent: boolean;
+  /** Checklist metrics started later still: only recorded since History.checklistSince. */
+  checklist?: boolean;
 }
 
 export interface Series extends Metric {
@@ -21,6 +24,8 @@ export interface Series extends Metric {
   values: (number | null)[];
   /** The whole range in one number: a total, or the average for averages. */
   total: number | null;
+  /** The first day it was recorded, for metrics that started late. */
+  since: string | null;
 }
 
 const m = (id: string, label: string, group: string, recent = true, unit: Unit = "count"): Metric => ({ id, label, group, unit, recent });
@@ -43,6 +48,10 @@ const METRICS: Metric[] = [
   ...PROMO_TARGETS.map((t) => m(`promo_${t.id}`, `Clicked ${t.label}`, "Links and sharing")),
   ...SOURCES.map((s) => m(`src_${s.id}`, `Sessions on ${s.id === "other" ? "other sites" : s.label}`, "Where people play")),
   ...MODES.flatMap((x) => MILESTONES[x].map((k) => m(`m_${x}_${k.id}`, `${MODE_LABELS[x]}: ${k.label}`, `${MODE_LABELS[x]} progress`))),
+  ...MODES.flatMap((x) => [
+    ...checklistSteps(x).map((s) => ({ ...m(`ck_${checklistField("step", x, s.id)}`, `${MODE_LABELS[x]} checklist: ${s.label}`, `${MODE_LABELS[x]} checklist`), checklist: true })),
+    ...checklistNudges(x).map((s) => ({ ...m(`ck_${checklistField("nudge", x, s.id)}`, `${MODE_LABELS[x]} nudge shown: ${s.label}`, `${MODE_LABELS[x]} checklist`), checklist: true })),
+  ]),
 ];
 
 export interface Preset {
@@ -107,12 +116,14 @@ export function seriesFor(h: History): Series[] {
         ...x,
         values: h.days.map((d) => (d.counts.sessions ? (d.counts.minutes ?? 0) / d.counts.sessions : null)),
         total: sessions ? sum("minutes") / sessions : null,
+        since: null,
       };
     }
-    const known = (date: string) => !x.recent || (h.since !== null && date >= h.since);
+    const since = x.checklist ? h.checklistSince : x.recent ? h.since : null;
+    const known = (date: string) => !x.recent || (since !== null && date >= since);
     const values = h.days.map((d) => (known(d.date) ? (d.counts[x.id] ?? 0) : null));
     const anyKnown = values.some((v) => v !== null);
-    return { ...x, values, total: x.id === "players" ? h.players : anyKnown ? sum(x.id) : null };
+    return { ...x, values, total: x.id === "players" ? h.players : anyKnown ? sum(x.id) : null, since };
   });
 }
 

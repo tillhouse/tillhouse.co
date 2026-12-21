@@ -96,6 +96,46 @@ function ModeSection({ m, concepts }: { m: ModeStats; concepts?: Stats["concepts
           <Bar key={x.id} label={x.label} count={x.count} of={m.newGames} />
         ))}
       </div>
+
+      <Checklist m={m} />
+    </>
+  );
+}
+
+function Checklist({ m }: { m: ModeStats }) {
+  const c = m.checklist;
+  const shown = c.nudges.reduce((a, x) => a + x.count, 0);
+  const chart = (kind: string, ids: { id: string }[]) => (
+    <Link href={`/shipit/stats?tab=trends&metrics=${ids.map((x) => `ck_${kind}_${m.mode}_${x.id}`).join(",")}`} className="text-sm font-medium text-accent hover:underline">
+      Chart these over time
+    </Link>
+  );
+  return (
+    <>
+      <div className="mt-8 flex flex-wrap items-baseline justify-between gap-x-4">
+        <h3 className="font-semibold text-gray-900">Garage checklist</h3>
+        {chart("step", c.steps)}
+      </div>
+      <Note>
+        Games that ticked each step, as a share of the {c.newGames} new {m.label.toLowerCase()} games{c.since ? ` since ${c.since}, when this was first counted` : ""}. Only a
+        player&apos;s first game in a mode has the checklist, and older builds have none, so the true share is higher.
+      </Note>
+      <div className="mt-3">
+        {c.steps.map((x) => (
+          <Bar key={x.id} label={x.label} count={x.count} of={c.newGames} />
+        ))}
+      </div>
+
+      <div className="mt-8 flex flex-wrap items-baseline justify-between gap-x-4">
+        <h3 className="font-semibold text-gray-900">Nudges shown</h3>
+        {chart("nudge", c.nudges)}
+      </div>
+      <Note>Times each tip pointed at the control to use next (at most twice per tip in a game), as a share of the {shown} shown.</Note>
+      <div className="mt-3">
+        {c.nudges.map((x) => (
+          <Bar key={x.id} label={x.label} count={x.count} of={shown} />
+        ))}
+      </div>
     </>
   );
 }
@@ -410,7 +450,7 @@ async function TabBody({ tab, q }: { tab: TabId; q: Query }) {
     const asked = one("metrics");
     const known = new Set(series.map((x) => x.id));
     const initial = asked === undefined ? presetsFor(series)[0].metrics : Array.from(new Set(asked.split(","))).filter((id) => known.has(id));
-    return <Trends series={series} presets={presetsFor(series)} range={range} since={history.since} initial={initial} />;
+    return <Trends series={series} presets={presetsFor(series)} range={range} initial={initial} />;
   }
   if (tab === "sources") {
     const range = readRange({ days: one("days"), from: one("from"), to: one("to") });

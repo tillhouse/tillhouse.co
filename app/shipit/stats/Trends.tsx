@@ -159,7 +159,7 @@ function Chart({ title, dates, lines, unit, today }: { title: string; dates: str
 const pill = (on: boolean) =>
   `rounded-full border px-3 py-1 text-sm ${on ? "border-accent bg-accent text-white" : "border-gray-300 bg-white text-gray-700 hover:border-gray-400"}`;
 
-export function Trends({ series, presets, range, since, initial }: { series: Series[]; presets: Preset[]; range: Range; since: string | null; initial: string[] }) {
+export function Trends({ series, presets, range, initial }: { series: Series[]; presets: Preset[]; range: Range; initial: string[] }) {
   const router = useRouter();
   const [loading, startLoading] = useTransition();
   const [slots, setSlots] = useState<Picked>(() => Array.from({ length: MAX }, (_, i) => initial[i] ?? null));
@@ -205,7 +205,10 @@ export function Trends({ series, presets, range, since, initial }: { series: Ser
   const q = find.trim().toLowerCase();
   const groups = useMemo(() => Array.from(new Set(series.map((s) => s.group))), [series]);
   const match = (s: Series) => !q || `${s.group} ${s.label}`.toLowerCase().includes(q);
-  const partial = lines.some((l) => l.recent) && (since === null || dates[0] < since);
+  // Of the picked metrics that started late: the latest start, or null if one has yet to start.
+  const starts = lines.filter((l) => l.recent).map((l) => l.since);
+  const since = starts.includes(null) ? null : ((starts as string[]).sort().pop() ?? null);
+  const partial = starts.length > 0 && (since === null || dates[0] < since);
 
   return (
     <div>
@@ -306,7 +309,7 @@ export function Trends({ series, presets, range, since, initial }: { series: Ser
         {partial && (
           <p className="mt-2 text-sm text-gray-500">
             {since
-              ? `Some of these have only been counted by day since ${short(since)}, ${since.slice(0, 4)}, so their lines start there.`
+              ? `Some of these have only been counted by day since ${short(since)}, ${since.slice(0, 4)} or a little earlier, so their lines start late.`
               : "Some of these aren't counted by day yet. Their lines start with the next visit to the game."}
           </p>
         )}
