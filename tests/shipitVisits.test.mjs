@@ -1,7 +1,7 @@
 // Run with `npm test` (Node's own test runner; Node 23.6+ reads the .ts directly).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RELOAD_GAP, byDay, classify, joinReloads, median, players, quality, tally, toVisit } from "../lib/shipitVisits.ts";
+import { RELOAD_GAP, byDay, classify, joinReloads, median, players, quality, returningShare, tally, toVisit } from "../lib/shipitVisits.ts";
 
 const MIN = 60_000;
 const T0 = Date.parse("2026-12-22T12:00:00Z");
@@ -87,4 +87,11 @@ test("someone new today is new today, and returning tomorrow", () => {
     { date: "2026-12-22", fresh: 1, returning: 0 },
     { date: "2026-12-23", fresh: 1, returning: 1 },
   ]);
+});
+
+test("the returning share covers each day and the days before it", () => {
+  const d = (fresh, returning) => ({ fresh, returning });
+  assert.deepEqual(returningShare([d(3, 1), d(0, 0), d(4, 0), d(0, 4)], 1), [25, 0, 50]);
+  assert.deepEqual(returningShare([d(null, null), d(1, 1), d(0, 0), d(0, 0)], 1), [50, 50, null]);
+  assert.deepEqual(returningShare([d(null, null), d(null, null)], 1), [null]);
 });
