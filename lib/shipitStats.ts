@@ -6,7 +6,9 @@
 //   play   when the player starts or continues a game from the title screen
 //          (mode: agency or startup; new or continue; a new startup's concept)
 //   beat   once a minute while the tab is visible (with the mode once one is picked)
-//   m      when the player reaches a milestone, with the mode it happened in
+//   m      when the player reaches a milestone, with the mode it happened in; a
+//          "ck_<step>" id is a garage checklist step instead (lib/shipitChecklist.ts)
+//   nudge  each time the checklist shows a tip on the control to use next
 // 'start' and 'beat' also say where the game ran (src): this site, or a copy
 // uploaded to itch.io, Newgrounds or Game Jolt, which posts here from its own domain.
 //   promo  a click on a maker link or a Share button (spot: title, menu,
@@ -32,6 +34,7 @@
 // KV_REST_API_URL / KV_REST_API_TOKEN (older setups: UPSTASH_REDIS_REST_*).
 // Without them, events are accepted and dropped, and the stats page says so.
 
+import { checklistField, checklistNudges, checklistSteps, parseChecklist, type ChecklistEvent } from "./shipitChecklist";
 import { NEWS } from "./shipitNewsData";
 import { applyCaps, pairId, parseUtm, sortKeys, splitPair, type TagState, type UtmTag } from "./shipitUtm";
 import { byDay, classify, joinReloads, players as playerRows, quality, tally, toVisit, type Player, type Quality, type Visit } from "./shipitVisits";
@@ -234,6 +237,8 @@ const K = {
   cards: "shipit:cards", // hash: "<card id>:<card target>" -> count
   sources: "shipit:sources", // hash: "<src>:sessions" / "<src>:minutes"
   sourcePlayers: (src: string) => `shipit:players:src:${src}`, // HyperLogLog
+  checklist: "shipit:checklist", // hash: new_<mode> (new games since checklistSince), step_<mode>_<id>, nudge_<mode>_<id>
+  checklistSince: "shipit:checklist-since", // first day checklist events were counted
   finds: "shipit:finds", // hash: find id -> visits it was found in
   findPlayers: (id: string) => `shipit:players:find:${id}`, // HyperLogLog
   // HyperLogLog: players who started a game in a build that reports finds (all, and by mode)
@@ -241,7 +246,8 @@ const K = {
   // First day every field below was recorded daily (sessions, minutes, new_* and min_* go back further)
   dailySince: "shipit:daily-since",
   // hash: sessions, minutes, new_<mode>, min_<mode>; since dailySince also resumed, picked, cont_<mode>,
-  // concept_<id>, src_<src>, find_<id>, promo_<target> and m_<mode>_<milestone>
+  // concept_<id>, src_<src>, find_<id>, promo_<target> and m_<mode>_<milestone>; since checklistSince
+  // also ck_step_<mode>_<id> and ck_nudge_<mode>_<id>
   day: (d: string) => `shipit:day:${d}`,
   dayPlayers: (d: string) => `shipit:players:${d}`, // HyperLogLog
   beatLock: (sid: string) => `shipit:s:${sid}:lb`,
@@ -307,7 +313,8 @@ export type GameEvent =
   | { t: "m"; sid: string; id: string; mode?: Mode }
   | { t: "promo"; sid: string; spot: PromoSpot; target: PromoTarget }
   | { t: "card"; sid: string; card: string; target: CardTarget }
-  | { t: "find"; sid: string; pid: string; id: string };
+  | { t: "find"; sid: string; pid: string; id: string }
+  | (ChecklistEvent & { sid: string });
 
 /** Checks an untrusted request body. Returns null if it isn't a valid event. */
 export function parseEvent(body: unknown): GameEvent | null {
@@ -332,6 +339,8 @@ export function parseEvent(body: unknown): GameEvent | null {
   if (b.t === "find" && typeof b.pid === "string" && ID.test(b.pid) && typeof b.id === "string" && FIND_IDS.has(b.id)) {
     return { t: "find", sid: b.sid, pid: b.pid, id: b.id };
   }
+  const checklist = parseChecklist(b);
+  if (checklist) return { ...checklist, sid: b.sid };
   if (b.t === "beat") return { t: "beat", sid: b.sid, src: sourceOf(b.src), ...(mode ? { mode } : {}) };
   if (b.t === "m" && typeof b.id === "string") {
     // With a mode, the id must belong to that mode; without one (older builds), to either.
@@ -439,6 +448,7 @@ export async function record(e: GameEvent): Promise<void> {
     }
     if (firstInMode === "OK") cmds.push(["HINCRBY", K.mode(e.mode), "sessions", 1]);
     cmds.push(["HINCRBY", K.day(d), `${e.kind === "new" ? "new" : "cont"}_${e.mode}`, 1], ["EXPIRE", K.day(d), DAY_TTL]);
+    if (e.kind === "new") cmds.push(["HINCRBY", K.checklist, `new_${e.mode}`, 1], ["SET", K.checklistSince, d, "NX"]);
     if (e.concept) cmds.push(["HINCRBY", K.concepts, e.concept, 1], ["HINCRBY", K.day(d), `concept_${e.concept}`, 1]);
     await pipeline(cmds);
     return;
@@ -491,6 +501,17 @@ export async function record(e: GameEvent): Promise<void> {
       ["PFADD", K.findPlayers(e.id), e.pid],
       ["HINCRBY", K.day(d), `find_${e.id}`, 1],
       ...addToVisit(e.sid, [`find_${e.id}`]),
+      ["EXPIRE", K.day(d), DAY_TTL],
+    ]);
+    return;
+  }
+
+  if (e.t === "checklist") {
+    const field = checklistField(e.kind, e.mode, e.id);
+    await pipeline([
+      ["HINCRBY", K.checklist, field, 1],
+      ["SET", K.checklistSince, d, "NX"],
+      ["HINCRBY", K.day(d), `ck_${field}`, 1],
       ["EXPIRE", K.day(d), DAY_TTL],
     ]);
     return;
@@ -558,6 +579,15 @@ export interface ModeStats {
   players: number;
   minutes: number;
   milestones: { id: string; label: string; count: number }[];
+  /** The garage checklist: games that ticked each step, and times each nudge was shown. */
+  checklist: {
+    /** First day it was counted; null before any were. */
+    since: string | null;
+    /** New games in this mode since then, whether or not they had the checklist. */
+    newGames: number;
+    steps: { id: string; label: string; count: number }[];
+    nudges: { id: string; label: string; count: number }[];
+  };
 }
 
 export interface Stats {
@@ -604,12 +634,16 @@ export async function readStats(): Promise<Stats> {
     ["HGETALL", K.sources],
     ...SOURCES.map((x): Cmd => ["PFCOUNT", K.sourcePlayers(x.id)]),
     ["HGETALL", K.cards],
+    ["HGETALL", K.checklist],
+    ["GET", K.checklistSince],
   ]);
   const totals = hash(out[0]);
   const reached = hash(out[2]);
   const legacy = hash(out[3]);
   const concepts = hash(out[4]);
   const promo = hash(out[5]);
+  const checklist = hash(out[out.length - 2]);
+  const checklistSince = out[out.length - 1];
   const modes = MODES.map((m, i): ModeStats => {
     const base = 6 + i * 3;
     const h = hash(out[base]);
@@ -623,6 +657,12 @@ export async function readStats(): Promise<Stats> {
       players: Number(out[base + 1]) || 0,
       minutes: h.minutes ?? 0,
       milestones: MILESTONES[m].map((x) => ({ ...x, count: ms[x.id] ?? 0 })),
+      checklist: {
+        since: typeof checklistSince === "string" ? checklistSince : null,
+        newGames: checklist[`new_${m}`] ?? 0,
+        steps: checklistSteps(m).map((x) => ({ ...x, count: checklist[checklistField("step", m, x.id)] ?? 0 })),
+        nudges: checklistNudges(m).map((x) => ({ ...x, count: checklist[checklistField("nudge", m, x.id)] ?? 0 })),
+      },
     };
   });
   const legacyLabels = new Map<string, string>();
@@ -692,6 +732,8 @@ export interface History {
   players: number;
   /** First day with every daily counter; null before any were recorded. */
   since: string | null;
+  /** First day checklist steps and nudges were counted; null before any were. */
+  checklistSince: string | null;
 }
 
 /** Daily counters for a list of dates (YYYY-MM-DD, oldest first). */
@@ -700,9 +742,12 @@ export async function readHistory(dates: string[]): Promise<History> {
     ["GET", K.dailySince],
     ["PFCOUNT", ...dates.map(K.dayPlayers)],
     ...dates.flatMap((d): Cmd[] => [["HGETALL", K.day(d)], ["PFCOUNT", K.dayPlayers(d)]]),
+    ["GET", K.checklistSince],
   ]);
+  const checklistSince = out[out.length - 1];
   return {
     since: typeof out[0] === "string" ? out[0] : null,
+    checklistSince: typeof checklistSince === "string" ? checklistSince : null,
     players: Number(out[1]) || 0,
     days: dates.map((date, i) => ({
       date,
