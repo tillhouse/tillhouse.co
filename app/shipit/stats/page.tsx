@@ -5,17 +5,29 @@ import { presetsFor, readRange, seriesFor, utmLabel, type Range } from "@/lib/sh
 import {
   FIND_GROUPS,
   MODE_LABELS,
+  SOURCES,
+  findsFromVisits,
+  qualityBySource,
   readFinds,
   readHistory,
+  readReturning,
   readStats,
   readUtm,
+  readVisits,
+  statsFromVisits,
   storeConfigured,
   type FindStats,
+  type Mode,
   type ModeStats,
+  type Returning,
+  type Source,
+  type SourceQuality,
   type Stats,
   type UtmStats,
+  type VisitLog,
 } from "@/lib/shipitStats";
 import { OTHER } from "@/lib/shipitUtm";
+import { ExcludeMe, ExcludePlayer } from "./Exclude";
 import { Trends } from "./Trends";
 
 // Private Ship It! engagement stats. middleware.ts only serves this page to a
@@ -100,7 +112,51 @@ function ModeSection({ m, concepts }: { m: ModeStats; concepts?: Stats["concepts
   );
 }
 
-function Overview({ s }: { s: Stats }) {
+/** How long the players in each place stick around, from visit records. */
+function QualityTable({ rows, since, when }: { rows: SourceQuality[]; since: string | null; when: string }) {
+  return (
+    <>
+      <H2>Who sticks around</H2>
+      <Note>
+        Minutes per player {when}, by where they play{since ? `, from visits recorded since ${since}` : ""}. The median is the middle player, so
+        one person who plays for hours can&apos;t skew it; &ldquo;top player&rdquo; is the share of all the minutes that came from the single longest-playing one.
+      </Note>
+      {rows.length === 0 ? (
+        <p className="mt-3 text-sm text-gray-500">No visits recorded yet.</p>
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[40rem] text-sm">
+            <thead>
+              <tr className="border-b border-gray-200 text-left text-gray-500">
+                <th className="py-1.5 pr-3 font-medium">Where</th>
+                {["Players", "Median min", "5+ min", "15+ min", "Came back", "Top player"].map((h) => (
+                  <th key={h} className="py-1.5 pl-3 text-right font-medium">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {rows.map((q) => (
+                <tr key={q.id}>
+                  <td className="py-1.5 pr-3 text-gray-700">{q.label}</td>
+                  <Num n={q.players} />
+                  <Num n={q.medianMinutes} />
+                  <Num n={q.over5} of={q.players} />
+                  <Num n={q.over15} of={q.players} />
+                  <Num n={q.returned} of={q.players} />
+                  <td className="py-1.5 pl-3 text-right tabular-nums text-gray-900">{q.minutes > 0 ? `${Math.round(q.topShare * 100)}%` : "–"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Overview({ s, place, children }: { s: Stats; place?: string; children?: React.ReactNode }) {
   const avg = s.sessions > 0 ? (s.minutes / s.sessions).toFixed(1) : "0";
   const modeMinutes = s.modes.reduce((a, m) => a + m.minutes, 0);
   const bounced = Math.max(0, s.sessionsV2 - s.picked);
@@ -113,16 +169,22 @@ function Overview({ s }: { s: Stats }) {
         <Tile label="Avg per session" value={`${avg} min`} />
       </div>
 
-      <H2>Where people play</H2>
-      <Note>
-        This site, or a copy uploaded to itch.io, Newgrounds or Game Jolt (those post their events here). Counted since the game started
-        reporting it; earlier sessions all count as this site.
-      </Note>
-      <div className="mt-4">
-        {s.sources.map((x) => (
-          <Bar key={x.id} label={`${x.label}: ${x.players} players, ${x.minutes} min`} count={x.sessions} of={s.sources.reduce((a, y) => a + y.sessions, 0)} />
-        ))}
-      </div>
+      {!place && (
+        <>
+          <H2>Where people play</H2>
+          <Note>
+            This site, or a copy uploaded to itch.io, Newgrounds or Game Jolt (those post their events here). Counted since the game started
+            reporting it; earlier sessions all count as this site.
+          </Note>
+          <div className="mt-4">
+            {s.sources.map((x) => (
+              <Bar key={x.id} label={`${x.label}: ${x.players} players, ${x.minutes} min`} count={x.sessions} of={s.sources.reduce((a, y) => a + y.sessions, 0)} />
+            ))}
+          </div>
+        </>
+      )}
+
+      {children}
 
       <H2>Which mode people play</H2>
       <Note>
@@ -237,8 +299,8 @@ function Discoveries({ f }: { f: FindStats }) {
   return (
     <>
       <Note>
-        How many players found each thing at least once, as a share of the {f.eligible.all} who have started a game since this
-        was first tracked. Things that only exist in one mode are measured against that mode&apos;s players.
+        How many players found each thing at least once, as a share of the {f.eligible.all} who started a game while this
+        was tracked. Things that only exist in one mode are measured against that mode&apos;s players.
       </Note>
       {FIND_GROUPS.map((g) => (
         <section key={g.title} className="mt-10">
@@ -267,18 +329,19 @@ const pill = (on: boolean) =>
   `rounded-full border px-3 py-1 text-sm ${on ? "border-accent bg-accent text-white" : "border-gray-300 bg-white text-gray-700 hover:border-gray-400"}`;
 
 /** 7 / 30 / 90 days or custom dates, as plain links and a GET form (the page reloads, like Trends). */
-function RangePicker({ tab, range }: { tab: string; range: Range }) {
+function RangePicker({ tab, range, src }: { tab: string; range: Range; src?: Source }) {
   const from = range.dates[0];
   const to = range.dates[range.dates.length - 1];
   return (
     <div className="flex flex-wrap items-center gap-2">
       {[7, 30, 90].map((d) => (
-        <Link key={d} href={`/shipit/stats?tab=${tab}&days=${d}`} scroll={false} prefetch={false} className={pill(range.days === d)} aria-current={range.days === d ? "true" : undefined}>
+        <Link key={d} href={`/shipit/stats?tab=${tab}&days=${d}${src ? `&src=${src}` : ""}`} scroll={false} prefetch={false} className={pill(range.days === d)} aria-current={range.days === d ? "true" : undefined}>
           {d} days
         </Link>
       ))}
       <form action="/shipit/stats" method="get" className="flex flex-wrap items-center gap-2 text-sm text-gray-700 sm:ml-2">
         <input type="hidden" name="tab" value={tab} />
+        {src && <input type="hidden" name="src" value={src} />}
         <input type="date" name="from" aria-label="From" defaultValue={from} min={range.min} max={range.today} required className="rounded border border-gray-300 bg-white px-2 py-1" />
         <span>to</span>
         <input type="date" name="to" aria-label="To" defaultValue={to} min={range.min} max={range.today} required className="rounded border border-gray-300 bg-white px-2 py-1" />
@@ -388,9 +451,177 @@ function Sources({ u, range }: { u: UtmStats; range: Range }) {
   );
 }
 
+/** All / tillhouse.co / itch.io … as links to the same tab. */
+function PlacePicker({ tab, src, dates }: { tab: string; src?: Source; dates: string }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-center gap-2">
+      <span className="text-sm text-gray-500">Where people play:</span>
+      {[{ id: undefined, label: "All" }, ...SOURCES].map((x) => (
+        <Link
+          key={x.label}
+          href={`/shipit/stats?tab=${tab}${x.id ? `&src=${x.id}` : ""}${dates}`}
+          scroll={false}
+          prefetch={false}
+          className={pill(src === x.id)}
+          aria-current={src === x.id ? "true" : undefined}
+        >
+          {x.label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** What the numbers below come from, when they're from visit records rather than the all-time counters. */
+function LogNote({ log, place }: { log: VisitLog; place?: string }) {
+  return (
+    <p className="mb-8 mt-4 text-sm text-gray-500">
+      {log.since
+        ? `${place ? `Only ${place}, from` : "From"} visits in these dates. Visits have been recorded since ${log.since}; earlier ones can't be split up this way.`
+        : "No visits recorded yet. They're recorded from the first one after this was added."}
+      {log.dropped > 0 && ` Too many visits to read at once: the oldest ${log.dropped} are left out, so pick a shorter range.`}
+    </p>
+  );
+}
+
+const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+const PLAYER_ROWS = 50;
+
+function ReturningTab({ r, log, all }: { r: Returning; log: VisitLog; all: boolean }) {
+  const total = r.players.length;
+  const back = r.players.filter((p) => p.returned).length;
+  const buckets: [string, (n: number) => boolean][] = [
+    ["1 visit", (n) => n === 1],
+    ["2 visits", (n) => n === 2],
+    ["3 to 4 visits", (n) => n === 3 || n === 4],
+    ["5 or more visits", (n) => n >= 5],
+  ];
+  const days = r.days.filter((d) => d.fresh !== null).reverse();
+  const most = Math.max(1, ...days.map((d) => d.fresh! + d.returning!));
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <Tile label="Returning players" value={String(back)} note={`${pct(back, total)} of ${total} players`} />
+        <Tile label="Return visits" value={String(r.returnVisits)} note={`${pct(r.returnVisits, r.visits)} of ${r.visits} visits`} />
+        <Tile label="Minutes from return visits" value={String(r.returnMinutes)} note={`${pct(r.returnMinutes, r.minutes)} of ${r.minutes} minutes`} />
+        <Tile label="Visits per player" value={total ? (r.visits / total).toFixed(1) : "0"} />
+      </div>
+      <Note>
+        A player is a browser. Reloading, or reopening the game within 30 minutes, is still the same visit, so these are lower than the session counts on other
+        tabs. Browsers that block storage inside itch.io&apos;s frame look new every time.
+      </Note>
+
+      <H2>What they did when they came back</H2>
+      <Note>As a share of return visits. One visit can do more than one of these.</Note>
+      <div className="mt-4">
+        {r.did.map((x) => (
+          <Bar key={x.id} label={x.label} count={x.count} of={r.returnVisits} />
+        ))}
+      </div>
+
+      <H2>New and returning players by day</H2>
+      <Note>
+        Returning means they had played before that day.
+        {all && ` Days up to ${log.since ?? "now"} are worked out from the daily player counts, so they're approximate and include everyone.`}
+      </Note>
+      {days.length === 0 ? (
+        <p className="mt-3 text-sm text-gray-500">Nothing recorded in these dates.</p>
+      ) : (
+        <>
+          <div className="mt-4 flex gap-4 text-sm text-gray-600">
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-gray-300" /> New
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-accent" /> Returning
+            </span>
+          </div>
+          <div className="mt-2">
+            {days.map((d) => (
+              <div key={d.date} className="grid grid-cols-[6rem_1fr_10rem] items-center gap-3 py-1 text-sm">
+                <div className="tabular-nums text-gray-700">{d.date}</div>
+                <div className="flex h-2.5 gap-0.5">
+                  <div className="h-2.5 rounded-sm bg-gray-300" style={{ width: `${(d.fresh! / most) * 100}%` }} />
+                  <div className="h-2.5 rounded-sm bg-accent" style={{ width: `${(d.returning! / most) * 100}%` }} />
+                </div>
+                <div className="text-right tabular-nums text-gray-900">
+                  {d.fresh} new, {d.returning} back
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      <H2>Visits per player</H2>
+      <div className="mt-4">
+        {buckets.map(([label, fits]) => (
+          <Bar key={label} label={label} count={r.players.filter((p) => fits(p.visits)).length} of={total} />
+        ))}
+      </div>
+
+      <H2>Players</H2>
+      <Note>
+        Anonymous, most minutes first{total > PLAYER_ROWS ? ` (top ${PLAYER_ROWS} of ${total})` : ""}. If one of these is you on itch.io, &ldquo;Don&apos;t
+        count&rdquo; leaves it out from then on and hides its visits here.
+      </Note>
+      {total > 0 && (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[44rem] text-sm">
+            <thead>
+              <tr className="border-b border-gray-200 text-left text-gray-500">
+                <th className="py-1.5 pr-3 font-medium">Player</th>
+                <th className="py-1.5 pr-3 font-medium">Where</th>
+                <th className="py-1.5 pl-3 text-right font-medium">Visits</th>
+                <th className="py-1.5 pl-3 text-right font-medium">Minutes</th>
+                <th className="py-1.5 pl-6 font-medium">Played</th>
+                <th className="py-1.5 pl-3 font-medium">Last seen</th>
+                <th className="py-1.5 pl-3" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {r.players.slice(0, PLAYER_ROWS).map((p) => (
+                <tr key={p.pid}>
+                  <td className="py-1.5 pr-3 font-mono text-xs text-gray-700">
+                    {p.pid.slice(0, 6)}
+                    {p.returned && <span className="ml-2 font-sans text-accent">returning</span>}
+                  </td>
+                  <td className="py-1.5 pr-3 text-gray-700">{SOURCES.find((x) => x.id === p.src)?.label ?? p.src}</td>
+                  <Num n={p.visits} />
+                  <Num n={p.minutes} />
+                  <td className="py-1.5 pl-6 text-gray-700">{p.modes.map((m) => MODE_LABELS[m as Mode]).join(", then ") || "Title screen only"}</td>
+                  <td className="py-1.5 pl-3 tabular-nums text-gray-700">{day(p.last)}</td>
+                  <td className="py-1.5 pl-3 text-right">
+                    <ExcludePlayer pid={p.pid} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <H2>Not counted</H2>
+      <Note>
+        Left out of everything from the moment they were added. The all-time totals keep what they had already counted.
+      </Note>
+      <div className="mt-4 space-y-3">
+        <ExcludeMe excluded={log.excluded} />
+        {log.excluded.map((pid) => (
+          <div key={pid} className="flex items-center gap-3 text-sm">
+            <span className="font-mono text-xs text-gray-700">{pid.slice(0, 6)}</span>
+            <ExcludePlayer pid={pid} on={false} />
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "trends", label: "Trends" },
+  { id: "returning", label: "Returning" },
   { id: "sources", label: "Sources" },
   { id: "discoveries", label: "Easter eggs" },
   { id: "agency", label: "Agency" },
@@ -398,6 +629,9 @@ const TABS = [
   { id: "links", label: "Links and sharing" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
+/** Tabs that can't be split by where people play: Trends has its own metrics for that, and only this site gets utm tags. */
+const UNFILTERED: TabId[] = ["trends", "sources"];
+const sourceIn = (v: Query[string]): Source | undefined => SOURCES.find((x) => x.id === v)?.id;
 
 type Query = Record<string, string | string[] | undefined>;
 
@@ -416,13 +650,66 @@ async function TabBody({ tab, q }: { tab: TabId; q: Query }) {
     const range = readRange({ days: one("days"), from: one("from"), to: one("to") });
     return <Sources u={await readUtm(range.dates)} range={range} />;
   }
-  if (tab === "discoveries") return <Discoveries f={await readFinds()} />;
-  const s = await readStats();
-  if (tab === "links") return <Links s={s} />;
-  if (tab === "overview") return <Overview s={s} />;
+
+  const src = sourceIn(q.src);
+  const place = SOURCES.find((x) => x.id === src)?.label;
+  const range = readRange({ days: one("days"), from: one("from"), to: one("to") });
+  const dates = one("from") && one("to") ? `&from=${range.dates[0]}&to=${range.dates[range.dates.length - 1]}` : one("days") ? `&days=${range.days}` : "";
+  const picker = <PlacePicker tab={tab} src={src} dates={dates} />;
+
+  if (tab === "returning") {
+    const log = await readVisits(range.dates, src);
+    return (
+      <>
+        {picker}
+        <RangePicker tab={tab} range={range} src={src} />
+        <LogNote log={log} place={place} />
+        <ReturningTab r={await readReturning(log, range.dates, !src)} log={log} all={!src} />
+      </>
+    );
+  }
+
+  // One place: worked out from visit records, so it has dates. Everywhere: the all-time counters.
+  const log = src ? await readVisits(range.dates, src) : null;
+  const top = (
+    <>
+      {picker}
+      {log && <RangePicker tab={tab} range={range} src={src} />}
+      {log && <LogNote log={log} place={place} />}
+    </>
+  );
+  if (tab === "discoveries") {
+    return (
+      <>
+        {top}
+        <Discoveries f={log ? findsFromVisits(log.visits) : await readFinds()} />
+      </>
+    );
+  }
+  const s = log ? statsFromVisits(log.visits) : await readStats();
+  if (tab === "links") {
+    return (
+      <>
+        {top}
+        <Links s={s} />
+      </>
+    );
+  }
+  if (tab === "overview") {
+    const recent = log ?? (await readVisits(readRange({ days: "30" }).dates));
+    return (
+      <>
+        {top}
+        <Overview s={s} place={place}>
+          <QualityTable rows={qualityBySource(recent.visits)} since={recent.since} when={log ? "in these dates" : "over the last 30 days"} />
+        </Overview>
+      </>
+    );
+  }
   const m = s.modes.find((x) => x.mode === tab)!;
   return (
     <>
+      {top}
       <ModeSection m={m} concepts={tab === "startup" ? s.concepts : undefined} />
       {tab === "agency" && <Legacy s={s} />}
     </>
@@ -431,6 +718,7 @@ async function TabBody({ tab, q }: { tab: TabId; q: Query }) {
 
 export default async function ShipItStats({ searchParams }: { searchParams: Query }) {
   const tab: TabId = TABS.find((t) => t.id === searchParams.tab)?.id ?? "overview";
+  const src = sourceIn(searchParams.src);
   let body: React.ReactNode = null;
   let error: string | null = null;
   if (storeConfigured) {
@@ -453,7 +741,7 @@ export default async function ShipItStats({ searchParams }: { searchParams: Quer
           {TABS.map((t) => (
             <Link
               key={t.id}
-              href={t.id === "overview" ? "/shipit/stats" : `/shipit/stats?tab=${t.id}`}
+              href={`/shipit/stats?tab=${t.id}${src && !UNFILTERED.includes(t.id) ? `&src=${src}` : ""}`}
               aria-current={t.id === tab ? "page" : undefined}
               scroll={false}
               prefetch={false}

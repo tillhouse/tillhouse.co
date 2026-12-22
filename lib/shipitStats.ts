@@ -19,8 +19,11 @@
 // 'start' can also carry the UTM tags the visit arrived with (utm) and the first
 // tags this browser ever arrived with (utm1); see lib/shipitUtm.ts. Builds
 // without them still work: their sessions count as untagged.
-// Each event bumps a few counters here; /shipit/stats reads them back. No names,
-// emails or IPs are stored: sessions and players are random IDs made in the browser.
+// Each event bumps a few counters here; /shipit/stats reads them back. It also adds
+// to one record per visit (lib/shipitVisits.ts), kept for 400 days, so the stats can be
+// split by where people play and show who comes back. No names, emails or IPs are
+// stored: sessions and players are random IDs made in the browser. Browsers the owner
+// marked "don't count" (setExcluded) are dropped before anything is counted.
 //
 // Counters from before modes were tracked (milestones in one shared hash) are
 // kept and shown separately on the stats page.
@@ -31,6 +34,7 @@
 
 import { NEWS } from "./shipitNewsData";
 import { applyCaps, pairId, parseUtm, sortKeys, splitPair, type TagState, type UtmTag } from "./shipitUtm";
+import { byDay, classify, joinReloads, players as playerRows, quality, tally, toVisit, type Player, type Quality, type Visit } from "./shipitVisits";
 
 const URL_ = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -93,7 +97,7 @@ export const SOURCES = [
   { id: "gamejolt", label: "Game Jolt" },
   { id: "other", label: "Elsewhere" },
 ] as const;
-type Source = (typeof SOURCES)[number]["id"];
+export type Source = (typeof SOURCES)[number]["id"];
 const SOURCE_IDS = new Set<string>(SOURCES.map((x) => x.id));
 /** No source: a build from before sources were sent, which only ran on this site. An unknown one: elsewhere. */
 const sourceOf = (v: unknown): Source => (v === undefined ? "site" : typeof v === "string" && SOURCE_IDS.has(v) ? (v as Source) : "other");
@@ -255,10 +259,25 @@ const K = {
   utmFirstPlayers: (tag: string, d: string) => `shipit:players:utm1:${tag}:${d}`, // HyperLogLog
   untaggedPlayers: (d: string) => `shipit:players:untagged:${d}`, // HyperLogLog
   sessionUtm: (sid: string) => `shipit:s:${sid}:utm`, // this session's tags, comma-separated
+  // Visit records (fields: lib/shipitVisits.ts). Only sessions whose 'start' was seen are in a day's
+  // set; a record without one (a tab open since before a deploy) is never read and expires.
+  visitsSince: "shipit:visits-since", // first day visits were recorded
+  visit: (sid: string) => `shipit:v:${sid}`, // hash
+  visits: (d: string) => `shipit:visits:${d}`, // set of session IDs
+  player: (pid: string) => `shipit:p:${pid}`, // hash: sid (latest visit), <mode> (1 once played)
+  excluded: "shipit:excluded", // set: player IDs not to count
+  skip: (sid: string) => `shipit:s:${sid}:skip`, // set for sessions of an excluded player
 };
 
 const DAY_TTL = 60 * 60 * 24 * 400;
 const SESSION_TTL = 60 * 60 * 24;
+const SKIP_TTL = SESSION_TTL * 7;
+/**
+ * For this long after visit records began, a player without one is looked up in the all-time
+ * HyperLogLogs instead, so people from before aren't taken for new. The lookup is approximate and
+ * gets worse as players add up, which is why it ends.
+ */
+const LOOKBACK_DAYS = 60;
 
 type Cmd = (string | number)[];
 
@@ -322,14 +341,57 @@ export function parseEvent(body: unknown): GameEvent | null {
   return null;
 }
 
+/** Adds to a visit's record. */
+const addToVisit = (sid: string, fields: string[]): Cmd[] => [
+  ...fields.map((f): Cmd => ["HINCRBY", K.visit(sid), f, 1]),
+  ["HSET", K.visit(sid), "last", Date.now()],
+  ["EXPIRE", K.visit(sid), DAY_TTL],
+];
+
+const inLookback = (since: unknown) => typeof since === "string" && Date.now() - Date.parse(since) < LOOKBACK_DAYS * 86400000;
+
+/** Whether an event comes from a player the owner doesn't want counted. */
+async function isExcluded(e: GameEvent): Promise<boolean> {
+  const [skip, out] = await pipeline([["GET", K.skip(e.sid)], ...("pid" in e ? [["SISMEMBER", K.excluded, e.pid]] : [])]);
+  if (Number(out) !== 1) return skip !== null && skip !== undefined;
+  // Later events of this session may only carry its session ID.
+  await pipeline([["SET", K.skip(e.sid), 1, "EX", SKIP_TTL]]);
+  return true;
+}
+
+/** Starts a visit's record. `wasKnown`: the player was already in the all-time count. */
+async function startVisit(e: Extract<GameEvent, { t: "start" }>, d: string, wasKnown: boolean): Promise<Cmd[]> {
+  const now = Date.now();
+  const [, since, prevSid] = await pipeline([["SET", K.visitsSince, d, "NX"], ["GET", K.visitsSince], ["HGET", K.player(e.pid), "sid"]]);
+  let prev: { last: number; ret: boolean } | null = null;
+  if (typeof prevSid === "string" && prevSid !== e.sid) {
+    const [raw] = await pipeline([["HGETALL", K.visit(prevSid)]]);
+    const v = toVisit(prevSid, raw);
+    if (v) prev = { last: v.last, ret: v.ret };
+  }
+  const { again, ret } = classify(now, prev, e.resumed || (wasKnown && inLookback(since)));
+  const flags = Object.entries({ again, ret, resumed: e.resumed, v2: e.v2 }).flatMap(([k, on]) => (on ? [k, 1] : []));
+  return [
+    ["HSET", K.visit(e.sid), "pid", e.pid, "src", e.src, "d", d, "t", now, "last", now, ...flags],
+    ["EXPIRE", K.visit(e.sid), DAY_TTL],
+    ["SADD", K.visits(d), e.sid],
+    ["EXPIRE", K.visits(d), DAY_TTL],
+    ["HSET", K.player(e.pid), "sid", e.sid],
+    ["EXPIRE", K.player(e.pid), DAY_TTL],
+  ];
+}
+
 export async function record(e: GameEvent): Promise<void> {
   if (!storeConfigured) return;
+  if (await isExcluded(e)) return;
   const d = today();
 
   if (e.t === "start") {
+    // PFADD says 1 when the player is new to the all-time count.
+    const [added] = await pipeline([["PFADD", K.players, e.pid]]);
     const cmds: Cmd[] = [
+      ...(await startVisit(e, d, Number(added) === 0)),
       ["HINCRBY", K.totals, "sessions", 1],
-      ["PFADD", K.players, e.pid],
       ["HINCRBY", K.day(d), "sessions", 1],
       ["EXPIRE", K.day(d), DAY_TTL],
       ["PFADD", K.dayPlayers(d), e.pid],
@@ -345,15 +407,30 @@ export async function record(e: GameEvent): Promise<void> {
   }
 
   if (e.t === "play") {
-    const [firstPick, firstInMode, tags] = await pipeline([
+    const other: Mode = e.mode === "agency" ? "startup" : "agency";
+    const [firstPick, firstInMode, tags, modeAdded, since, playedThis, playedOther] = await pipeline([
       ["SET", K.picked(e.sid), 1, "NX", "EX", SESSION_TTL],
       ["SET", K.sessionMode(e.sid, e.mode), 1, "NX", "EX", SESSION_TTL],
       ["GET", K.sessionUtm(e.sid)],
+      ["PFADD", K.modePlayers(e.mode), e.pid],
+      ["GET", K.visitsSince],
+      ["HGET", K.player(e.pid), e.mode],
+      ["HGET", K.player(e.pid), other],
     ]);
+    const fields = [`${e.kind === "new" ? "new" : "cont"}_${e.mode}`];
+    if (e.kind === "new") {
+      if (playedThis || (Number(modeAdded) === 0 && inLookback(since))) fields.push(`over_${e.mode}`);
+      else if (playedOther) fields.push(`other_${e.mode}`);
+    }
+    if (e.concept) fields.push(`concept_${e.concept}`);
     const cmds: Cmd[] = [
       ["HINCRBY", K.mode(e.mode), e.kind, 1],
-      ["PFADD", K.modePlayers(e.mode), e.pid],
+      ...addToVisit(e.sid, fields),
+      ["HSETNX", K.visit(e.sid), `at_${e.mode}`, Date.now()],
+      ["HSET", K.player(e.pid), e.mode, 1],
+      ["EXPIRE", K.player(e.pid), DAY_TTL],
     ];
+    if (e.finds) cmds.push(["HSET", K.visit(e.sid), "cf", 1]);
     if (e.finds) cmds.push(["PFADD", K.finders("all"), e.pid], ["PFADD", K.finders(e.mode), e.pid]);
     if (firstPick === "OK") cmds.push(["HINCRBY", K.totals, "picked", 1], ["HINCRBY", K.day(d), "picked", 1]);
     if (firstPick === "OK" && typeof tags === "string" && tags) {
@@ -380,6 +457,7 @@ export async function record(e: GameEvent): Promise<void> {
       ["EXPIRE", K.day(d), DAY_TTL],
     ];
     if (e.mode) cmds.push(["HINCRBY", K.mode(e.mode), "minutes", 1], ["HINCRBY", K.day(d), `min_${e.mode}`, 1]);
+    cmds.push(...addToVisit(e.sid, e.mode ? ["min", `min_${e.mode}`] : ["min"]));
     const [mins] = (await pipeline(cmds)) as number[];
     if ((MINUTE_MARKS as readonly number[]).includes(mins)) {
       await pipeline([["HINCRBY", K.reached, String(mins), 1]]);
@@ -391,6 +469,7 @@ export async function record(e: GameEvent): Promise<void> {
     await pipeline([
       ["HINCRBY", K.promo, `${e.spot}:${e.target}`, 1],
       ["HINCRBY", K.day(d), `promo_${e.target}`, 1],
+      ...addToVisit(e.sid, [`promo_${e.spot}:${e.target}`]),
       ["EXPIRE", K.day(d), DAY_TTL],
     ]);
     return;
@@ -400,6 +479,7 @@ export async function record(e: GameEvent): Promise<void> {
     await pipeline([
       ["HINCRBY", K.cards, `${e.card}:${e.target}`, 1],
       ["HINCRBY", K.day(d), `card_${e.target}`, 1],
+      ...addToVisit(e.sid, [`card_${e.card}:${e.target}`]),
       ["EXPIRE", K.day(d), DAY_TTL],
     ]);
     return;
@@ -410,13 +490,14 @@ export async function record(e: GameEvent): Promise<void> {
       ["HINCRBY", K.finds, e.id, 1],
       ["PFADD", K.findPlayers(e.id), e.pid],
       ["HINCRBY", K.day(d), `find_${e.id}`, 1],
+      ...addToVisit(e.sid, [`find_${e.id}`]),
       ["EXPIRE", K.day(d), DAY_TTL],
     ]);
     return;
   }
 
   const cmds: Cmd[] = [["HINCRBY", e.mode ? K.modeMilestones(e.mode) : K.legacyMilestones, e.id, 1]];
-  if (e.mode) cmds.push(["HINCRBY", K.day(d), `m_${e.mode}_${e.id}`, 1], ["EXPIRE", K.day(d), DAY_TTL]);
+  if (e.mode) cmds.push(["HINCRBY", K.day(d), `m_${e.mode}_${e.id}`, 1], ["EXPIRE", K.day(d), DAY_TTL], ...addToVisit(e.sid, [`m_${e.mode}_${e.id}`]));
   await pipeline(cmds);
 }
 
@@ -448,7 +529,7 @@ async function utmCommands(e: Extract<GameEvent, { t: "start" }>, d: string): Pr
   for (const key of Array.from(new Set(b.newValues.map((t) => t.key)))) {
     cmds.push(["SADD", K.utmValues(key), ...b.newValues.filter((t) => t.key === key).map((t) => t.value)]);
   }
-  if (visit.length) cmds.push(["HINCRBY", K.day(d), "utm_tagged", 1], ["SET", K.sessionUtm(e.sid), visit.join(","), "EX", SESSION_TTL]);
+  if (visit.length) cmds.push(["HINCRBY", K.day(d), "utm_tagged", 1], ["SET", K.sessionUtm(e.sid), visit.join(","), "EX", SESSION_TTL], ["HSET", K.visit(e.sid), "utm", visit.join(",")]);
   for (const tag of visit) {
     cmds.push(["HINCRBY", K.day(d), `v:${tag}`, 1], ["PFADD", K.utmPlayers(tag, d), e.pid], ["EXPIRE", K.utmPlayers(tag, d), DAY_TTL]);
   }
@@ -500,6 +581,17 @@ export interface Stats {
   legacy: { id: string; label: string; count: number }[];
 }
 
+function cardRows(count: (id: string, target: string) => number): Stats["cards"] {
+  return Object.entries(NEWS.cards)
+    .map(([id, c]) => {
+      const counts = Object.fromEntries(CARD_TARGETS.map((t) => [t.id, count(id, t.id)]));
+      const sent = counts.x + counts.threads + counts.linkedin + counts.copy + counts.native;
+      return { id, headline: c.headline, mode: c.mode, counts, sent };
+    })
+    .filter((c) => c.counts.seen > 0 || c.counts.share > 0)
+    .sort((a, b) => b.sent - a.sent || b.counts.share - a.counts.share || b.counts.seen - a.counts.seen);
+}
+
 export async function readStats(): Promise<Stats> {
   const out = await pipeline([
     ["HGETALL", K.totals],
@@ -538,14 +630,6 @@ export async function readStats(): Promise<Stats> {
   const srcBase = 6 + MODES.length * 3;
   const srcHash = hash(out[srcBase]);
   const cardHash = hash(out[srcBase + 1 + SOURCES.length]);
-  const cards = Object.entries(NEWS.cards)
-    .map(([id, c]) => {
-      const counts = Object.fromEntries(CARD_TARGETS.map((t) => [t.id, cardHash[`${id}:${t.id}`] ?? 0]));
-      const sent = counts.x + counts.threads + counts.linkedin + counts.copy + counts.native;
-      return { id, headline: c.headline, mode: c.mode, counts, sent };
-    })
-    .filter((c) => c.counts.seen > 0 || c.counts.share > 0)
-    .sort((a, b) => b.sent - a.sent || b.counts.share - a.counts.share || b.counts.seen - a.counts.seen);
   return {
     sessions: totals.sessions ?? 0,
     resumed: totals.resumed ?? 0,
@@ -568,7 +652,7 @@ export async function readStats(): Promise<Stats> {
       label: sp.label,
       clicks: PROMO_TARGETS.map((t) => ({ target: t.id, label: t.label, count: promo[`${sp.id}:${t.id}`] ?? 0 })),
     })),
-    cards,
+    cards: cardRows((id, target) => cardHash[`${id}:${target}`] ?? 0),
     legacy: Array.from(legacyLabels).filter(([id]) => (legacy[id] ?? 0) > 0).map(([id, label]) => ({ id, label, count: legacy[id] })),
   };
 }
@@ -698,4 +782,167 @@ export async function readUtm(dates: string[]): Promise<UtmStats> {
         }
       : null,
   };
+}
+
+/** Most visits one page reads; past this, the oldest in the range are left out. */
+const MAX_VISITS = 5000;
+
+export interface VisitLog {
+  /** First day visits were recorded; null before any were. */
+  since: string | null;
+  /** Page loads in the range, without players marked "don't count". Oldest day first. */
+  visits: Visit[];
+  /** Player IDs not to count. */
+  excluded: string[];
+  /** Visits left out because the range holds more than MAX_VISITS. */
+  dropped: number;
+}
+
+/** The visit records for a list of dates (YYYY-MM-DD, oldest first), from one place or everywhere. */
+export async function readVisits(dates: string[], src?: Source): Promise<VisitLog> {
+  const [sinceRaw, excludedRaw] = await pipeline([["GET", K.visitsSince], ["SMEMBERS", K.excluded]]);
+  const since = typeof sinceRaw === "string" ? sinceRaw : null;
+  const excluded = Array.isArray(excludedRaw) ? excludedRaw.map(String) : [];
+  const days = since ? dates.filter((d) => d >= since) : [];
+  if (days.length === 0) return { since, visits: [], excluded, dropped: 0 };
+  const all = (await pipeline(days.map((d): Cmd => ["SMEMBERS", K.visits(d)]))).flatMap((x) => (Array.isArray(x) ? x.map(String) : []));
+  const sids = all.slice(-MAX_VISITS);
+  const chunks: string[][] = [];
+  for (let i = 0; i < sids.length; i += 250) chunks.push(sids.slice(i, i + 250));
+  const raw = (await Promise.all(chunks.map((c) => pipeline(c.map((sid): Cmd => ["HGETALL", K.visit(sid)]))))).flat();
+  const hidden = new Set(excluded);
+  const visits = raw.map((h, i) => toVisit(sids[i], h)).filter((v): v is Visit => v !== null && !hidden.has(v.pid) && (!src || v.src === src));
+  return { since, visits, excluded, dropped: all.length - sids.length };
+}
+
+/** The same numbers as readStats, from visit records. */
+export function statsFromVisits(visits: Visit[]): Stats {
+  const t = tally(visits);
+  return {
+    sessions: t.sessions,
+    resumed: t.sum("resumed"),
+    minutes: t.sum("min"),
+    players: t.players,
+    sessionsV2: t.sum("v2"),
+    picked: t.visitsWith(...MODES.flatMap((m) => [`new_${m}`, `cont_${m}`])),
+    reached: MINUTE_MARKS.map((mark) => ({ mark, sessions: t.reached(mark) })),
+    modes: MODES.map((m) => ({
+      mode: m,
+      label: MODE_LABELS[m],
+      newGames: t.sum(`new_${m}`),
+      continued: t.sum(`cont_${m}`),
+      sessions: t.visitsWith(`new_${m}`, `cont_${m}`),
+      players: t.playersWith(`new_${m}`, `cont_${m}`),
+      minutes: t.sum(`min_${m}`),
+      milestones: MILESTONES[m].map((x) => ({ ...x, count: t.sum(`m_${m}_${x.id}`) })),
+    })),
+    concepts: CONCEPTS.map((c) => ({ ...c, count: t.sum(`concept_${c.id}`) })),
+    sources: SOURCES.map((x) => {
+      const s = tally(visits.filter((v) => v.src === x.id));
+      return { id: x.id, label: x.label, sessions: s.sessions, players: s.players, minutes: s.sum("min") };
+    }),
+    promo: PROMO_SPOTS.map((sp) => ({
+      spot: sp.id,
+      label: sp.label,
+      clicks: PROMO_TARGETS.map((x) => ({ target: x.id, label: x.label, count: t.sum(`promo_${sp.id}:${x.id}`) })),
+    })),
+    cards: cardRows((id, target) => t.sum(`card_${id}:${target}`)),
+    legacy: [],
+  };
+}
+
+/** The same numbers as readFinds, from visit records. */
+export function findsFromVisits(visits: Visit[]): FindStats {
+  const t = tally(visits);
+  const able = tally(visits.filter((v) => v.n.cf));
+  const inMode = (m: Mode) => able.playersWith(`new_${m}`, `cont_${m}`);
+  return {
+    eligible: { all: able.players, agency: inMode("agency"), startup: inMode("startup") },
+    found: Object.fromEntries(FINDS.map((f) => [f.id, { players: t.playersWith(`find_${f.id}`), visits: t.visitsWith(`find_${f.id}`) }])),
+  };
+}
+
+export interface SourceQuality extends Quality {
+  id: string;
+  label: string;
+}
+
+/** How long people play in each place, one row per place with any players. */
+export function qualityBySource(visits: Visit[]): SourceQuality[] {
+  const joined = joinReloads(visits);
+  return SOURCES.map((s) => ({ id: s.id, label: s.label, ...quality(playerRows(joined.filter((v) => v.src === s.id), MODES)) })).filter((q) => q.players > 0);
+}
+
+export interface Returning {
+  players: Player[];
+  /** Visits with refreshes joined up: everyone's, and those by people who had played before. */
+  visits: number;
+  returnVisits: number;
+  minutes: number;
+  returnMinutes: number;
+  /** What return visits did, by mode; one visit can do several. */
+  did: { id: string; label: string; count: number }[];
+  days: { date: string; fresh: number | null; returning: number | null }[];
+}
+
+/** First day players were counted daily. */
+const PLAYERS_SINCE = "2026-11-26";
+
+/** Who came back, and what they did. `everywhere`: the visits aren't filtered by place, so days before the log can be worked out too. */
+export async function readReturning(log: VisitLog, dates: string[], everywhere: boolean): Promise<Returning> {
+  const joined = joinReloads(log.visits);
+  const back = joined.filter((v) => v.ret);
+  const t = tally(back);
+  const did = [
+    ...MODES.map((m) => ({ id: `cont_${m}`, label: `Continued ${MODE_LABELS[m]}`, count: t.visitsWith(`cont_${m}`) })),
+    ...MODES.map((m) => ({ id: `over_${m}`, label: `Started ${MODE_LABELS[m]} over`, count: t.visitsWith(`over_${m}`) })),
+    { id: "other_startup", label: "Tried Startup after Agency", count: t.visitsWith("other_startup") },
+    { id: "other_agency", label: "Tried Agency after Startup", count: t.visitsWith("other_agency") },
+    {
+      id: "first",
+      label: "Started their first game",
+      count: back.filter((v) => MODES.some((m) => (v.n[`new_${m}`] ?? 0) > (v.n[`over_${m}`] ?? 0) + (v.n[`other_${m}`] ?? 0))).length,
+    },
+    { id: "left", label: "Left at the title screen", count: back.length - t.visitsWith(...MODES.flatMap((m) => [`new_${m}`, `cont_${m}`])) },
+  ];
+
+  // The log's first day is only part of a day, so it comes from the daily player counts, like the days before it.
+  const logged = (d: string) => log.since !== null && d > log.since;
+  const counted = everywhere ? dates.filter((d) => !logged(d) && d >= PLAYERS_SINCE) : [];
+  const upTo = (d: string) => {
+    const keys: string[] = [];
+    for (let x = Date.parse(PLAYERS_SINCE); x <= Date.parse(d); x += 86400000) keys.push(K.dayPlayers(new Date(x).toISOString().slice(0, 10)));
+    return keys;
+  };
+  // New that day: everyone so far, minus everyone up to the day before.
+  const out = counted.length
+    ? await pipeline(counted.flatMap((d): Cmd[] => [["PFCOUNT", ...upTo(d)], ["PFCOUNT", "shipit:none", ...upTo(d).slice(0, -1)], ["PFCOUNT", K.dayPlayers(d)]]))
+    : [];
+  const old = new Map(
+    counted.map((d, i) => {
+      const [all, before, day] = [0, 1, 2].map((j) => Number(out[i * 3 + j]) || 0);
+      const fresh = Math.min(day, Math.max(0, all - before));
+      return [d, { fresh, returning: day - fresh }];
+    }),
+  );
+  const fromLog = new Map(byDay(joined, dates).map((x) => [x.date, x]));
+  return {
+    players: playerRows(joined, MODES),
+    visits: joined.length,
+    returnVisits: back.length,
+    minutes: tally(joined).sum("min"),
+    returnMinutes: t.sum("min"),
+    did,
+    days: dates.map((date) => {
+      const x = logged(date) || (!everywhere && date === log.since) ? fromLog.get(date) : old.get(date);
+      return { date, fresh: x?.fresh ?? null, returning: x?.returning ?? null };
+    }),
+  };
+}
+
+export const isPlayerId = (v: unknown): v is string => typeof v === "string" && ID.test(v);
+
+/** Stops counting a player from their next page load on, and hides their visit records; or undoes both. */
+export async function setExcluded(pid: string, on: boolean): Promise<void> {
+  await pipeline([[on ? "SADD" : "SREM", K.excluded, pid]]);
 }
