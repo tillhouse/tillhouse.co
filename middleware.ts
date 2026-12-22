@@ -4,7 +4,8 @@ import { NextRequest, NextResponse } from "next/server";
 // This middleware only handles what's left from the private beta:
 //
 // - /shipit/stats is for the owner only: open /shipit/stats?key=<SHIPIT_STATS_KEY>
-//   once and a cookie keeps you in. Anyone else gets a 404.
+//   once and a cookie keeps you in. Anyone else gets a 404. The same goes for
+//   everything under it (/shipit/stats/exclude).
 // - Old beta links still work: /shipit/unlock and invite links (/shipit?key=...)
 //   redirect to the game, so the old password doesn't stay in people's address bars.
 //
@@ -25,7 +26,7 @@ async function hash(value: string): Promise<string> {
 
 export async function middleware(req: NextRequest) {
   const { pathname, searchParams } = req.nextUrl;
-  if (pathname === STATS) return statsGate(req);
+  if (pathname === STATS || pathname.startsWith(`${STATS}/`)) return statsGate(req);
 
   // Beta leftovers: the password page and invite links go to the game.
   // 303, so a password form still open from the beta lands there with a GET.
@@ -59,5 +60,5 @@ async function statsGate(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/shipit", "/shipit/unlock", "/shipit/stats"],
+  matcher: ["/shipit", "/shipit/unlock", "/shipit/stats", "/shipit/stats/:path*"],
 };
