@@ -166,6 +166,25 @@ export function quality(ps: Player[]): Quality {
   };
 }
 
+/** New and returning players on one day; null where players weren't counted yet. */
+export interface NewBack {
+  fresh: number | null;
+  returning: number | null;
+}
+
+/**
+ * For each day after the first `lead`: returning players as a percentage of all players over that
+ * day and the `lead` days before it. Someone who plays on three days counts three times. Null when nobody played.
+ */
+export function returningShare(days: NewBack[], lead: number): (number | null)[] {
+  return days.slice(lead).map((_, i) => {
+    const win = days.slice(i, i + lead + 1);
+    const back = win.reduce((a, d) => a + (d.returning ?? 0), 0);
+    const all = back + win.reduce((a, d) => a + (d.fresh ?? 0), 0);
+    return all > 0 && days[i + lead].fresh !== null ? (back / all) * 100 : null;
+  });
+}
+
 /** New and returning players on each date. Someone new that day counts as new, even if they came back later the same day. */
 export function byDay(joined: Visit[], dates: string[]): { date: string; fresh: number; returning: number }[] {
   const firstOfDay = new Map<string, Visit>();

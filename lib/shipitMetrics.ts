@@ -1,11 +1,12 @@
 import { OTHER, sortKeys, splitPair } from "./shipitUtm";
-import { CONCEPTS, FINDS, MILESTONES, MODES, MODE_LABELS, PROMO_TARGETS, SOURCES, type History } from "./shipitStats";
+import { CONCEPTS, FINDS, MILESTONES, MODES, MODE_LABELS, PROMO_TARGETS, SHARE_LEAD, SOURCES, type History } from "./shipitStats";
+import { returningShare } from "./shipitVisits";
 
 // What the Trends tab of /shipit/stats can chart, and its preset choices.
 // Server only: the page works out the values and hands them to the chart.
 
 /** Metrics with different units never share a y-axis: each unit gets its own chart. */
-export type Unit = "count" | "minutes" | "average";
+export type Unit = "count" | "minutes" | "average" | "percent";
 
 export interface Metric {
   id: string;
@@ -27,6 +28,9 @@ const m = (id: string, label: string, group: string, recent = true, unit: Unit =
 
 const METRICS: Metric[] = [
   m("players", "Players", "Audience", false),
+  m("players_new", "New players", "Audience", false),
+  m("players_back", "Returning players", "Audience", false),
+  m("players_share", "Returning share of players", "Audience", false, "percent"),
   m("sessions", "Sessions", "Audience", false),
   m("picked", "Sessions that started a game", "Audience"),
   m("resumed", "Sessions with a saved game waiting", "Audience"),
@@ -53,6 +57,7 @@ export interface Preset {
 
 export const PRESETS: Preset[] = [
   { id: "audience", label: "Audience", metrics: ["players", "sessions"] },
+  { id: "newback", label: "New vs returning", metrics: ["players_new", "players_back", "players_share"] },
   { id: "time", label: "Time played", metrics: ["minutes", "min_agency", "min_startup"] },
   { id: "stick", label: "Session length", metrics: ["avg"] },
   { id: "modes", label: "Agency vs Startup", metrics: ["new_agency", "new_startup"] },
@@ -101,6 +106,15 @@ export function presetsFor(series: Series[]): Preset[] {
 export function seriesFor(h: History): Series[] {
   const sum = (id: string) => h.days.reduce((a, d) => a + (d.counts[id] ?? 0), 0);
   return [...METRICS, ...utmMetrics(h)].map((x) => {
+    if (x.id === "players_new" || x.id === "players_back" || x.id === "players_share") {
+      const days = h.newBack.slice(SHARE_LEAD);
+      const fresh = days.map((d) => d.fresh);
+      const back = days.map((d) => d.returning);
+      const add = (v: (number | null)[]) => v.reduce<number>((a, n) => a + (n ?? 0), 0);
+      const [news, backs] = [add(fresh), add(back)];
+      if (x.id === "players_share") return { ...x, values: returningShare(h.newBack, SHARE_LEAD), total: news + backs ? (backs / (news + backs)) * 100 : null };
+      return { ...x, values: x.id === "players_new" ? fresh : back, total: x.id === "players_new" ? news : backs };
+    }
     if (x.id === "avg") {
       const sessions = sum("sessions");
       return {

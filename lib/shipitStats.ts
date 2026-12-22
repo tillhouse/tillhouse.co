@@ -34,7 +34,7 @@
 
 import { NEWS } from "./shipitNewsData";
 import { applyCaps, pairId, parseUtm, sortKeys, splitPair, type TagState, type UtmTag } from "./shipitUtm";
-import { byDay, classify, joinReloads, players as playerRows, quality, tally, toVisit, type Player, type Quality, type Visit } from "./shipitVisits";
+import { byDay, classify, joinReloads, players as playerRows, quality, tally, toVisit, type NewBack, type Player, type Quality, type Visit } from "./shipitVisits";
 
 const URL_ = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -264,7 +264,9 @@ const K = {
   visitsSince: "shipit:visits-since", // first day visits were recorded
   visit: (sid: string) => `shipit:v:${sid}`, // hash
   visits: (d: string) => `shipit:visits:${d}`, // set of session IDs
-  player: (pid: string) => `shipit:p:${pid}`, // hash: sid (latest visit), <mode> (1 once played)
+  player: (pid: string) => `shipit:p:${pid}`, // hash: sid (latest visit), day (last day played), <mode> (1 once played)
+  // First day the day hash had pl_new and pl_back: players that day who were new, or had played before it
+  newBackSince: "shipit:newback-since",
   excluded: "shipit:excluded", // set: player IDs not to count
   skip: (sid: string) => `shipit:s:${sid}:skip`, // set for sessions of an excluded player
 };
@@ -362,7 +364,12 @@ async function isExcluded(e: GameEvent): Promise<boolean> {
 /** Starts a visit's record. `wasKnown`: the player was already in the all-time count. */
 async function startVisit(e: Extract<GameEvent, { t: "start" }>, d: string, wasKnown: boolean): Promise<Cmd[]> {
   const now = Date.now();
-  const [, since, prevSid] = await pipeline([["SET", K.visitsSince, d, "NX"], ["GET", K.visitsSince], ["HGET", K.player(e.pid), "sid"]]);
+  const [, since, prevSid, lastDay] = await pipeline([
+    ["SET", K.visitsSince, d, "NX"],
+    ["GET", K.visitsSince],
+    ["HGET", K.player(e.pid), "sid"],
+    ["HGET", K.player(e.pid), "day"],
+  ]);
   let prev: { last: number; ret: boolean } | null = null;
   if (typeof prevSid === "string" && prevSid !== e.sid) {
     const [raw] = await pipeline([["HGETALL", K.visit(prevSid)]]);
@@ -371,12 +378,16 @@ async function startVisit(e: Extract<GameEvent, { t: "start" }>, d: string, wasK
   }
   const { again, ret } = classify(now, prev, e.resumed || (wasKnown && inLookback(since)));
   const flags = Object.entries({ again, ret, resumed: e.resumed, v2: e.v2 }).flatMap(([k, on]) => (on ? [k, 1] : []));
+  // Each player counts once a day, by whether they had played before that day.
+  const daily: Cmd[] = lastDay === d ? [] : [["HINCRBY", K.day(d), ret || lastDay ? "pl_back" : "pl_new", 1]];
   return [
+    ...daily,
+    ["SET", K.newBackSince, d, "NX"],
     ["HSET", K.visit(e.sid), "pid", e.pid, "src", e.src, "d", d, "t", now, "last", now, ...flags],
     ["EXPIRE", K.visit(e.sid), DAY_TTL],
     ["SADD", K.visits(d), e.sid],
     ["EXPIRE", K.visits(d), DAY_TTL],
-    ["HSET", K.player(e.pid), "sid", e.sid],
+    ["HSET", K.player(e.pid), "sid", e.sid, "day", d],
     ["EXPIRE", K.player(e.pid), DAY_TTL],
   ];
 }
@@ -692,16 +703,63 @@ export interface History {
   players: number;
   /** First day with every daily counter; null before any were recorded. */
   since: string | null;
+  /** New and returning players a day, starting SHARE_LEAD days before `days` (for the 7-day share). */
+  newBack: NewBack[];
+}
+
+/** Days before each day that its returning share also covers, making a week. */
+export const SHARE_LEAD = 6;
+
+/** First day players were counted daily. */
+const PLAYERS_SINCE = "2026-11-26";
+const plusDays = (d: string, n: number) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
+
+/** New and returning players worked out from the daily player counts: approximate, and only while there are few players. */
+async function newBackFromPlayers(dates: string[]): Promise<Map<string, NewBack>> {
+  const days = dates.filter((d) => d >= PLAYERS_SINCE);
+  if (days.length === 0) return new Map();
+  const upTo = (d: string) => {
+    const keys: string[] = [];
+    for (let x = PLAYERS_SINCE; x <= d; x = plusDays(x, 1)) keys.push(K.dayPlayers(x));
+    return keys;
+  };
+  // New that day: everyone so far, minus everyone up to the day before.
+  const out = await pipeline(
+    days.flatMap((d): Cmd[] => [["PFCOUNT", ...upTo(d)], ["PFCOUNT", "shipit:none", ...upTo(d).slice(0, -1)], ["PFCOUNT", K.dayPlayers(d)]]),
+  );
+  return new Map(
+    days.map((d, i) => {
+      const [all, before, day] = [0, 1, 2].map((j) => Number(out[i * 3 + j]) || 0);
+      const fresh = Math.min(day, Math.max(0, all - before));
+      return [d, { fresh, returning: day - fresh }];
+    }),
+  );
+}
+
+/** New and returning players a day: counted since newBackSince (whose first day is partial), worked out before that. */
+async function readNewBack(dates: string[]): Promise<NewBack[]> {
+  const [since, ...raw] = await pipeline([["GET", K.newBackSince], ...dates.map((d): Cmd => ["HMGET", K.day(d), "pl_new", "pl_back"])]);
+  const counted = (d: string) => typeof since === "string" && d > since;
+  const old = await newBackFromPlayers(dates.filter((d) => !counted(d)));
+  return dates.map((d, i) => {
+    const [fresh, returning] = Array.isArray(raw[i]) ? (raw[i] as unknown[]) : [];
+    return counted(d) ? { fresh: Number(fresh) || 0, returning: Number(returning) || 0 } : (old.get(d) ?? { fresh: null, returning: null });
+  });
 }
 
 /** Daily counters for a list of dates (YYYY-MM-DD, oldest first). */
 export async function readHistory(dates: string[]): Promise<History> {
-  const out = await pipeline([
-    ["GET", K.dailySince],
-    ["PFCOUNT", ...dates.map(K.dayPlayers)],
-    ...dates.flatMap((d): Cmd[] => [["HGETALL", K.day(d)], ["PFCOUNT", K.dayPlayers(d)]]),
+  const lead = Array.from({ length: SHARE_LEAD }, (_, i) => plusDays(dates[0], i - SHARE_LEAD));
+  const [out, newBack] = await Promise.all([
+    pipeline([
+      ["GET", K.dailySince],
+      ["PFCOUNT", ...dates.map(K.dayPlayers)],
+      ...dates.flatMap((d): Cmd[] => [["HGETALL", K.day(d)], ["PFCOUNT", K.dayPlayers(d)]]),
+    ]),
+    readNewBack([...lead, ...dates]),
   ]);
   return {
+    newBack,
     since: typeof out[0] === "string" ? out[0] : null,
     players: Number(out[1]) || 0,
     days: dates.map((date, i) => ({
@@ -885,9 +943,6 @@ export interface Returning {
   days: { date: string; fresh: number | null; returning: number | null }[];
 }
 
-/** First day players were counted daily. */
-const PLAYERS_SINCE = "2026-11-26";
-
 /** Who came back, and what they did. `everywhere`: the visits aren't filtered by place, so days before the log can be worked out too. */
 export async function readReturning(log: VisitLog, dates: string[], everywhere: boolean): Promise<Returning> {
   const joined = joinReloads(log.visits);
@@ -908,23 +963,7 @@ export async function readReturning(log: VisitLog, dates: string[], everywhere: 
 
   // The log's first day is only part of a day, so it comes from the daily player counts, like the days before it.
   const logged = (d: string) => log.since !== null && d > log.since;
-  const counted = everywhere ? dates.filter((d) => !logged(d) && d >= PLAYERS_SINCE) : [];
-  const upTo = (d: string) => {
-    const keys: string[] = [];
-    for (let x = Date.parse(PLAYERS_SINCE); x <= Date.parse(d); x += 86400000) keys.push(K.dayPlayers(new Date(x).toISOString().slice(0, 10)));
-    return keys;
-  };
-  // New that day: everyone so far, minus everyone up to the day before.
-  const out = counted.length
-    ? await pipeline(counted.flatMap((d): Cmd[] => [["PFCOUNT", ...upTo(d)], ["PFCOUNT", "shipit:none", ...upTo(d).slice(0, -1)], ["PFCOUNT", K.dayPlayers(d)]]))
-    : [];
-  const old = new Map(
-    counted.map((d, i) => {
-      const [all, before, day] = [0, 1, 2].map((j) => Number(out[i * 3 + j]) || 0);
-      const fresh = Math.min(day, Math.max(0, all - before));
-      return [d, { fresh, returning: day - fresh }];
-    }),
-  );
+  const old = await newBackFromPlayers(everywhere ? dates.filter((d) => !logged(d)) : []);
   const fromLog = new Map(byDay(joined, dates).map((x) => [x.date, x]));
   return {
     players: playerRows(joined, MODES),

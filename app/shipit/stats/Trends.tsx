@@ -16,6 +16,7 @@ const UNITS: { unit: Unit; title: string }[] = [
   { unit: "count", title: "Per day" },
   { unit: "minutes", title: "Minutes per day" },
   { unit: "average", title: "Average minutes per session" },
+  { unit: "percent", title: "Share of players, over the 7 days up to each day" },
 ];
 
 type Picked = (string | null)[]; // metric id by color slot
@@ -23,7 +24,7 @@ type Line = Series & { color: string };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const short = (d: string) => `${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8))}`;
-const fmt = (v: number | null, unit: Unit) => (v === null ? "–" : unit === "average" ? v.toFixed(1) : v.toLocaleString("en-US"));
+const fmt = (v: number | null, unit: Unit) => (v === null ? "–" : unit === "percent" ? `${Math.round(v)}%` : unit === "average" ? v.toFixed(1) : v.toLocaleString("en-US"));
 
 function ticks(max: number, whole: boolean): number[] {
   const top = Math.max(max, whole ? 4 : 1);
@@ -56,7 +57,8 @@ function Chart({ title, dates, lines, unit, today }: { title: string; dates: str
   const bottom = H - 28;
   const ys = ticks(Math.max(0, ...lines.flatMap((l) => l.values.map((v) => v ?? 0))), unit !== "average");
   const yMax = ys[ys.length - 1];
-  const left = 12 + 7 * Math.max(...ys.map((y) => y.toLocaleString("en-US").length));
+  const tick = (v: number) => v.toLocaleString("en-US") + (unit === "percent" ? "%" : "");
+  const left = 12 + 7 * Math.max(...ys.map((y) => tick(y).length));
   const y = (v: number) => bottom - (v / yMax) * (bottom - top);
 
   // Name the lines at their right end when there's room and they end well apart; the list above the chart always does.
@@ -106,7 +108,7 @@ function Chart({ title, dates, lines, unit, today }: { title: string; dates: str
             <g key={t}>
               <line x1={left} x2={right} y1={y(t)} y2={y(t)} stroke={t === 0 ? "#9ca3af" : "#e5e7eb"} strokeWidth={1} />
               <text x={left - 6} y={y(t) + 4} textAnchor="end" fontSize={11} fill="#6b7280">
-                {t.toLocaleString("en-US")}
+                {tick(t)}
               </text>
             </g>
           ))}
@@ -302,6 +304,13 @@ export function Trends({ series, presets, range, since, initial }: { series: Ser
           const mine = lines.filter((l) => l.unit === unit);
           return mine.length ? <Chart key={unit} title={title} dates={dates} lines={mine} unit={unit} today={range.today} /> : null;
         })}
+
+        {(picked.includes("players_back") || picked.includes("players_share")) && (
+          <p className="mt-2 text-sm text-gray-500">
+            Returning players had played on an earlier day. Someone who comes back on three days counts on each of them, in the total and the share too. The
+            number beside the share covers all the dates shown.
+          </p>
+        )}
 
         {partial && (
           <p className="mt-2 text-sm text-gray-500">
