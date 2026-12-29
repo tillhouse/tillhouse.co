@@ -10,7 +10,7 @@ import { pageMetadata } from "@/lib/seo";
 export const metadata: Metadata = pageMetadata({
   title: "Services | Jeremy Tillman | NYC Product Leadership",
   description:
-    "NYC-based fractional, interim, and full-time product leadership for startups. Advisory, coaching, and hands-on execution to ship better products.",
+    "NYC-based product advisory, Rapid Builds, and fractional, interim, and full-time product leadership for founders and startups.",
   path: "/services",
 });
 
@@ -21,7 +21,7 @@ export default function ServicesPage() {
         <SectionHeader
           as="h1"
           title="Services"
-          subtitle="NYC-based product leadership for founders in New York City, Manhattan, and beyond."
+          subtitle="NYC-based product leadership and hands-on builds for founders in New York City, Manhattan, and beyond."
           className="!mb-4"
         />
         <div className="mb-12">
@@ -52,6 +52,7 @@ export default function ServicesPage() {
             centered
           />
           <ContactForm
+            askInterest
             viewedEvent="contact_form_viewed"
             submittedEvent="contact_submitted"
           />

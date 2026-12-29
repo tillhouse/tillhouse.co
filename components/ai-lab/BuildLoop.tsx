@@ -15,13 +15,13 @@ const icons: Record<WorkflowStep["icon"], typeof Compass> = {
   MessageSquareText,
 };
 
-export function BuildLoop() {
+export function BuildLoop({ steps = workflowSteps }: { steps?: WorkflowStep[] }) {
   return (
     <div>
       <ol className="grid grid-cols-1 md:grid-cols-4 gap-6 md:gap-8">
-        {workflowSteps.map((step, i) => {
+        {steps.map((step, i) => {
           const Icon = icons[step.icon];
-          const isLast = i === workflowSteps.length - 1;
+          const isLast = i === steps.length - 1;
           return (
             <li key={step.title} className="relative">
               <div className="h-full bg-white border border-gray-200 rounded-lg p-6">
@@ -29,7 +29,7 @@ export function BuildLoop() {
                   <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-white">
                     <Icon size={20} aria-hidden="true" />
                   </span>
-                  <span className="text-sm font-medium text-gray-400">
+                  <span className="text-sm font-medium text-gray-500">
                     Step {i + 1}
                   </span>
                 </div>
@@ -37,16 +37,18 @@ export function BuildLoop() {
                   {step.title}
                 </h3>
                 <p className="mt-2 text-sm text-gray-600">{step.description}</p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {step.tools.map((tool) => (
-                    <span
-                      key={tool}
-                      className="px-2 py-1 bg-primary-50 text-accent text-xs font-medium rounded"
-                    >
-                      {tool}
-                    </span>
-                  ))}
-                </div>
+                {step.tools && (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {step.tools.map((tool) => (
+                      <span
+                        key={tool}
+                        className="px-2 py-1 bg-primary-50 text-accent text-xs font-medium rounded"
+                      >
+                        {tool}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
               {!isLast && (
                 <ArrowRight

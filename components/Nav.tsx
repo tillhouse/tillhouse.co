@@ -8,6 +8,7 @@ import { ShipItBanner } from "@/components/ShipItBanner";
 const navLinks = [
   { href: "/work", label: "Work" },
   { href: "/ai-lab", label: "AI Lab" },
+  { href: "/builds", label: "Rapid Builds" },
   { href: "/services", label: "Services" },
   { href: "/about", label: "About" },
   { href: "/resume", label: "Resume" },
@@ -45,7 +46,7 @@ export function Nav() {
         </Link>
 
         {/* Desktop Navigation */}
-        <ul className="hidden md:flex items-center gap-8">
+        <ul className="hidden lg:flex items-center gap-5 xl:gap-8 whitespace-nowrap">
           {navLinks.map((link) => (
             <li key={link.href}>
               <Link
@@ -69,7 +70,7 @@ export function Nav() {
         {/* Mobile Menu Button */}
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="md:hidden p-2 text-gray-600 hover:text-accent"
+          className="lg:hidden p-2 text-gray-600 hover:text-accent"
           aria-label={isOpen ? "Close menu" : "Open menu"}
         >
           {isOpen ? <X size={24} /> : <Menu size={24} />}
@@ -78,7 +79,7 @@ export function Nav() {
 
       {/* Mobile Menu */}
       {isOpen && (
-        <div className="md:hidden bg-white border-t border-gray-100">
+        <div className="lg:hidden bg-white border-t border-gray-100">
           <ul className="px-6 py-4 space-y-4">
             {navLinks.map((link) => (
               <li key={link.href}>

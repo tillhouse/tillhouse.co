@@ -74,6 +74,13 @@ export default function AILabPage() {
           subtitle="The same four-step loop runs whether I'm testing a weekend idea or shipping to paying customers."
         />
         <BuildLoop />
+        <p className="mt-10 text-center text-gray-600">
+          Want this for your product?{" "}
+          <Link href="/builds" className="text-accent font-medium hover:underline">
+            See Rapid Builds
+          </Link>
+          .
+        </p>
       </Section>
 
       {/* Stack */}

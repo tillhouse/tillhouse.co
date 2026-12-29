@@ -74,7 +74,7 @@ export const aiLabProjects: AILabProject[] = [
 export interface WorkflowStep {
   title: string;
   description: string;
-  tools: string[];
+  tools?: string[];
   icon: "Compass" | "FlaskConical" | "Hammer" | "MessageSquareText";
 }
 

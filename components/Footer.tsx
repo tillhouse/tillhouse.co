@@ -5,6 +5,7 @@ import { QuestionBlock } from "./QuestionBlock";
 const footerLinks = [
   { href: "/work", label: "Work" },
   { href: "/ai-lab", label: "AI Lab" },
+  { href: "/builds", label: "Rapid Builds" },
   { href: "/services", label: "Services" },
   { href: "/about", label: "About" },
   { href: "/resume", label: "Resume" },

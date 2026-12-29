@@ -1,27 +1,25 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useVerdancy } from "@verdancy/sdk/react";
-import { ChevronDown, ChevronUp, Users, MessageSquare, Briefcase, LucideIcon } from "lucide-react";
-
-export interface Service {
-  title: string;
-  iconName: "Users" | "MessageSquare" | "Briefcase";
-  whoFor: string;
-  whenItMakesSense: string;
-  engagement: string;
-  pricing?: string;
-  priceSummary?: string;
-  pricingSource?: { label: string; url: string };
-  included: string[];
-  /** Verdancy event reported when a visitor opens the card. */
-  openedEvent?: string;
-}
+import {
+  ArrowRight,
+  Briefcase,
+  ChevronDown,
+  ChevronUp,
+  Hammer,
+  LucideIcon,
+  MessageSquare,
+  Users,
+} from "lucide-react";
+import type { Service } from "@/data/services";
 
 const iconMap: Record<string, LucideIcon> = {
   Users,
   MessageSquare,
   Briefcase,
+  Hammer,
 };
 
 interface ServiceCardProps {
@@ -67,6 +65,19 @@ export function ServiceCard({ service }: ServiceCardProps) {
           )}
         </div>
       </button>
+
+      {/* Outside the button: a link can't sit inside one. */}
+      {service.link && (
+        <div className="-mt-3 pb-6 pl-[5.5rem] pr-6">
+          <Link
+            href={service.link.href}
+            className="inline-flex items-center text-sm font-medium text-accent hover:underline"
+          >
+            {service.link.label}
+            <ArrowRight size={16} className="ml-1" aria-hidden="true" />
+          </Link>
+        </div>
+      )}
 
       {/* Always in the page, so search engines can read it while it's closed. */}
       <div hidden={!isExpanded} className="px-6 pb-6 border-t border-gray-100">

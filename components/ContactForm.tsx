@@ -1,9 +1,32 @@
 "use client";
 
-import { useEffect, useState, type Ref } from "react";
+import { Suspense, useEffect, useState, type Ref } from "react";
+import { useSearchParams } from "next/navigation";
 import { useTrackOnView, useVerdancy } from "@verdancy/sdk/react";
 import { Button } from "@/components/Button";
 import { Send, CheckCircle, AlertCircle } from "lucide-react";
+
+// Keys are the values accepted in ?interest= links.
+const interests: Record<string, string> = {
+  "rapid-build": "Rapid Build",
+  advisory: "Advisory",
+  fractional: "Fractional leadership",
+  "full-time": "Full-time role",
+  other: "Something else",
+};
+
+/**
+ * Reads ?interest= from the address. It's a separate component because
+ * useSearchParams needs a Suspense boundary, and this way the form itself
+ * still renders on the server.
+ */
+function InterestFromUrl({ onFound }: { onFound: (key: string) => void }) {
+  const key = useSearchParams().get("interest");
+  useEffect(() => {
+    if (key && Object.hasOwn(interests, key)) onFound(key);
+  }, [key, onFound]);
+  return null;
+}
 
 interface FormData {
   name: string;
@@ -18,12 +41,14 @@ interface FormStatus {
 }
 
 interface ContactFormProps {
+  /** Adds the required "What are you looking for?" question. */
+  askInterest?: boolean;
   /** Verdancy event slugs. Leave out to track nothing. */
   viewedEvent?: string;
   submittedEvent?: string;
 }
 
-export function ContactForm({ viewedEvent, submittedEvent }: ContactFormProps) {
+export function ContactForm({ askInterest = false, viewedEvent, submittedEvent }: ContactFormProps) {
   const { close, track, widget } = useVerdancy();
   // An empty slug tracks nothing.
   const formRef = useTrackOnView<HTMLFormElement>(viewedEvent ?? "");
@@ -63,6 +88,8 @@ export function ContactForm({ viewedEvent, submittedEvent }: ContactFormProps) {
     message: "",
   });
 
+  const [interest, setInterest] = useState("");
+
   const [status, setStatus] = useState<FormStatus>({ type: "idle" });
 
   const handleChange = (
@@ -76,6 +103,8 @@ export function ContactForm({ viewedEvent, submittedEvent }: ContactFormProps) {
     e.preventDefault();
     setStatus({ type: "loading" });
 
+    const interestLabel = askInterest ? interests[interest] : undefined;
+
     try {
       // Web3Forms integration
       const response = await fetch("https://api.web3forms.com/submit", {
@@ -86,7 +115,10 @@ export function ContactForm({ viewedEvent, submittedEvent }: ContactFormProps) {
         body: JSON.stringify({
           access_key: process.env.NEXT_PUBLIC_WEB3FORMS_KEY,
           ...formData,
-          subject: `New message from ${formData.name} via tillhouse.co`,
+          ...(interestLabel && { interest: interestLabel }),
+          subject: interestLabel
+            ? `${interestLabel}: new message from ${formData.name} via tillhouse.co`
+            : `New message from ${formData.name} via tillhouse.co`,
         }),
       });
 
@@ -98,6 +130,7 @@ export function ContactForm({ viewedEvent, submittedEvent }: ContactFormProps) {
           message: "Thanks for reaching out! I'll get back to you soon.",
         });
         setFormData({ name: "", email: "", company: "", message: "" });
+        setInterest("");
         if (submittedEvent) track(submittedEvent);
       } else {
         throw new Error(result.message || "Something went wrong");
@@ -137,6 +170,37 @@ export function ContactForm({ viewedEvent, submittedEvent }: ContactFormProps) {
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
           <AlertCircle size={20} className="text-red-500 flex-shrink-0 mt-0.5" />
           <p className="text-red-700 text-sm">{status.message}</p>
+        </div>
+      )}
+
+      {askInterest && (
+        <div>
+          <Suspense fallback={null}>
+            <InterestFromUrl onFound={setInterest} />
+          </Suspense>
+          <label
+            htmlFor="interest"
+            className="block text-sm font-medium text-gray-700 mb-1"
+          >
+            What are you looking for? <span className="text-red-500">*</span>
+          </label>
+          <select
+            id="interest"
+            name="interest"
+            required
+            value={interest}
+            onChange={(e) => setInterest(e.target.value)}
+            className="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-md focus:ring-2 focus:ring-accent focus:border-accent transition-colors"
+          >
+            <option value="" disabled>
+              Choose one
+            </option>
+            {Object.entries(interests).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
         </div>
       )}
 
