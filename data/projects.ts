@@ -13,7 +13,6 @@ export const projects: Project[] = [
     image: "/images/projects/Analog/Analog Hero.png",
     technologies: ["Fintech", "Platform Strategy", "Claude Code", "Next.js"],
     link: "https://goanalog.com",
-    featured: true,
   },
   {
     slug: "verdancy",
@@ -45,7 +44,6 @@ export const projects: Project[] = [
     },
     technologies: ["AI Agents", "MCP", "Next.js", "Supabase"],
     link: "https://verdancy.ai",
-    featured: true,
   },
   {
     slug: "ship-it",
@@ -77,7 +75,6 @@ export const projects: Project[] = [
     technologies: ["Claude Code", "Claude Opus 5.5", "Phaser 3", "TypeScript"],
     link: "/shipit",
     linkLabel: "Play Ship It!",
-    featured: false,
   },
   {
     slug: "authmonster",
@@ -99,7 +96,6 @@ export const projects: Project[] = [
     ],
     technologies: ["Consumer Security", "Mobile", "2FA", "AI-Native Building"],
     link: "https://authmonster.app",
-    featured: false,
   },
   {
     slug: "25madison",
@@ -113,7 +109,6 @@ export const projects: Project[] = [
     image: "/images/projects/25madison/25madison Hero.jpg",
     technologies: ["Venture Studio", "JTBD", "Prototyping", "B2B SaaS"],
     link: "https://www.25madison.com",
-    featured: false,
   },
   {
     slug: "moonfoot-labs",
@@ -127,7 +122,6 @@ export const projects: Project[] = [
     image: "/images/projects/Moonfoot Labs/Moonfoot Labs Hero Image.png",
     technologies: ["AI", "LLM Systems", "Rapid Prototyping", "Product Strategy"],
     link: "https://moonfoot.co",
-    featured: false,
   },
   {
     slug: "innermap",
@@ -144,16 +138,15 @@ export const projects: Project[] = [
       "/images/projects/Innermap/affi-laptop.png",
     ],
     technologies: ["AI/ML", "React Native", "LLMs", "Mental Health"],
-    featured: false,
   },
   {
     slug: "ghostery",
     title: "Ghostery",
     company: "Ghostery",
     description:
-      "Led product strategy for privacy-first browser extension serving 7M monthly active users. Drove roadmap prioritization, user research, and cross-functional execution.",
+      "Led product strategy for privacy-first browser extension that had about 7M monthly active users. Drove roadmap prioritization, user research, and cross-functional execution.",
     metaDescription:
-      "Ghostery browser extension: privacy-first tracker blocking for 7M monthly active users, with product strategy, research, and roadmap execution.",
+      "Ghostery browser extension: privacy-first tracker blocking for about 7M monthly active users, with product strategy, research, and roadmap execution.",
     role: "President, Head of Product and Marketing",
     image: "/images/projects/Ghostery 8 - Browser Extension/Simple View.png",
     gallery: [
@@ -173,7 +166,6 @@ export const projects: Project[] = [
     ],
     technologies: ["React", "TypeScript", "Chrome APIs", "Privacy Tech"],
     link: "https://ghostery.com",
-    featured: true,
   },
   {
     slug: "ghostery-dawn",
@@ -197,7 +189,6 @@ export const projects: Project[] = [
     ],
     technologies: ["Firefox", "Browser Development", "Privacy Tech"],
     link: "https://ghostery.com",
-    featured: false,
   },
   {
     slug: "ghostery-glow",
@@ -216,7 +207,6 @@ export const projects: Project[] = [
       "/images/projects/Ghostery Glow/New Tab Ghostery Dark Theme - Query Suggestions.jpg",
     ],
     technologies: ["Search", "Privacy Tech", "Web Development"],
-    featured: false,
   },
   {
     slug: "ghostery-insights",
@@ -237,7 +227,6 @@ export const projects: Project[] = [
       "/images/projects/Ghostery Insights/Screen Shot 2021-01-13 at 8.37.58 AM.png",
     ],
     technologies: ["Analytics", "Enterprise", "Data Visualization"],
-    featured: false,
   },
   {
     slug: "ghostery-lite",
@@ -259,7 +248,6 @@ export const projects: Project[] = [
       "/images/projects/Ghostery Lite/Trusted Sites.png",
     ],
     technologies: ["Safari", "iOS", "Privacy Tech"],
-    featured: false,
   },
   {
     slug: "ghostery-rewards",
@@ -279,7 +267,6 @@ export const projects: Project[] = [
       "/images/projects/Ghostery Rewards/Screen Shot 2018-03-12 at 10.55.00 AM (1).png",
     ],
     technologies: ["Privacy Tech", "Performance Marketing", "Product Strategy"],
-    featured: false,
   },
   {
     slug: "ghostery-midnight",
@@ -297,7 +284,6 @@ export const projects: Project[] = [
       "/images/projects/Ghostery Midnight/Ghostery Midnight - 3.png",
     ],
     technologies: ["Electron", "Desktop App", "VPN", "Privacy Tech"],
-    featured: false,
   },
   {
     slug: "pavilion",
@@ -315,8 +301,5 @@ export const projects: Project[] = [
       "/images/projects/Pavilion Digital/Find your Pavilion Questions cta not active.png",
     ],
     technologies: ["B2B SaaS", "Product Strategy", "User Research"],
-    featured: false,
   },
 ];
-
-export const featuredProjects = projects.filter((p) => p.featured);

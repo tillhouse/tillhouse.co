@@ -6,7 +6,7 @@ import {
   MessageSquareText,
   RotateCcw,
 } from "lucide-react";
-import { workflowSteps, WorkflowStep } from "@/data/aiLab";
+import { workflowSteps, WorkflowStep } from "@/data/howIWork";
 
 const icons: Record<WorkflowStep["icon"], typeof Compass> = {
   Compass,

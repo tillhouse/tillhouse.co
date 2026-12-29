@@ -53,8 +53,10 @@ tillhouse.co/
 │   ├── layout.tsx          # Root layout
 │   ├── page.tsx            # Home page
 │   ├── work/               # Portfolio pages
-│   ├── ai-lab/             # AI experiments showcase
-│   ├── services/           # Services & contact
+│   ├── how-i-work/         # Process, stack and commit history
+│   ├── services/           # The three services, with prices
+│   ├── build/              # Build packages
+│   ├── contact/            # Contact form
 │   ├── about/              # About page
 │   └── resume/             # Resume & contact
 ├── components/             # Reusable React components

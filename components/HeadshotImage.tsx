@@ -25,6 +25,7 @@ export function HeadshotImage({
       src={isEightBit ? eightBitSrc : src}
       alt={alt}
       fill
+      sizes="(min-width: 1024px) 34rem, 100vw"
       className={`${className} transition-opacity duration-300`}
       priority={priority}
     />

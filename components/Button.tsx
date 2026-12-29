@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { ReactNode } from "react";
 
-type ButtonVariant = "primary" | "secondary" | "outline";
-type ButtonSize = "sm" | "md" | "lg";
+/** "light" and "lightOutline" are for the blue closing band. */
+type ButtonVariant = "primary" | "outline" | "light" | "lightOutline";
 
 interface ButtonProps {
   children: ReactNode;
   variant?: ButtonVariant;
-  size?: ButtonSize;
   href?: string;
   onClick?: () => void;
   disabled?: boolean;
@@ -18,23 +17,18 @@ interface ButtonProps {
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    "bg-accent text-white hover:bg-accent/90 focus:ring-accent/50",
-  secondary:
-    "bg-gray-100 text-gray-900 hover:bg-gray-200 focus:ring-gray-300",
+    "border-accent bg-accent text-white hover:bg-accent/90 focus:ring-accent",
   outline:
-    "bg-transparent border-2 border-accent text-accent hover:bg-accent hover:text-white focus:ring-accent/50",
-};
-
-const sizeStyles: Record<ButtonSize, string> = {
-  sm: "px-3 py-1.5 text-sm",
-  md: "px-5 py-2.5 text-base",
-  lg: "px-7 py-3 text-lg",
+    "border-accent bg-transparent text-accent hover:bg-accent hover:text-white focus:ring-accent",
+  light:
+    "border-white bg-white text-accent hover:bg-gray-100 focus:ring-white focus:ring-offset-accent",
+  lightOutline:
+    "border-white bg-transparent text-white hover:bg-white hover:text-accent focus:ring-white focus:ring-offset-accent",
 };
 
 export function Button({
   children,
   variant = "primary",
-  size = "md",
   href,
   onClick,
   disabled = false,
@@ -43,9 +37,9 @@ export function Button({
   external = false,
 }: ButtonProps) {
   const baseStyles =
-    "inline-flex items-center justify-center font-medium rounded-md transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed";
+    "inline-flex items-center justify-center px-6 py-3 text-base border-2 font-medium rounded-md transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed";
 
-  const combinedStyles = `${baseStyles} ${variantStyles[variant]} ${sizeStyles[size]} ${className}`;
+  const combinedStyles = `${baseStyles} ${variantStyles[variant]} ${className}`;
 
   if (href) {
     if (external) {

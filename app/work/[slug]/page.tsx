@@ -4,13 +4,15 @@ import { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown, { type Components } from "react-markdown";
-import { Section } from "@/components/Section";
+import { Section, SectionHeader } from "@/components/Section";
 import { Button } from "@/components/Button";
+import { ClosingBand } from "@/components/ClosingBand";
 import { ImageCarousel } from "@/components/ImageCarousel";
 import { projects } from "@/data/projects";
+import { ghosteryProducts, isGhosteryProduct, mainWork, serviceFor } from "@/data/work";
 import { getCaseStudyContent } from "@/lib/caseStudies";
 import { pageMetadata } from "@/lib/seo";
-import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 
 // The project title is the page's h1, so a case study's own title is an h2.
 // These classes keep the size and spacing the typography plugin gives an h1.
@@ -64,21 +66,30 @@ export default function ProjectPage({ params }: Props) {
   }
 
   const caseStudyContent = getCaseStudyContent(params.slug);
-  const currentIndex = projects.findIndex((p) => p.slug === params.slug);
-  const prevProject = currentIndex > 0 ? projects[currentIndex - 1] : null;
-  const nextProject =
-    currentIndex < projects.length - 1 ? projects[currentIndex + 1] : null;
+  const service = serviceFor(project.slug);
+  const back = isGhosteryProduct(project.slug)
+    ? { href: "/work/ghostery", label: "Back to Ghostery" }
+    : { href: "/work", label: "Back to Work" };
+
+  // Previous and Next follow the Work page, so projects that aren't on it have neither.
+  const position = mainWork.findIndex((w) => w.slug === project.slug);
+  const neighbor = (offset: number) => {
+    const slug = position < 0 ? undefined : mainWork[position + offset]?.slug;
+    return projects.find((p) => p.slug === slug);
+  };
+  const prevProject = neighbor(-1);
+  const nextProject = neighbor(1);
 
   return (
     <>
-      <Section className="pt-32">
+      <Section padding="page">
         {/* Back link */}
         <Link
-          href="/work"
+          href={back.href}
           className="inline-flex items-center text-gray-600 hover:text-accent transition-colors mb-8"
         >
           <ArrowLeft size={18} className="mr-2" />
-          Back to Work
+          {back.label}
         </Link>
 
         {/* Hero */}
@@ -92,16 +103,16 @@ export default function ProjectPage({ params }: Props) {
 
             <div className="mt-8 space-y-4">
               <div>
-                <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider">
-                  Role
-                </h3>
+                <h2 className="text-sm font-medium text-gray-500 uppercase tracking-wider">
+                  Jeremy Tillman&apos;s role
+                </h2>
                 <p className="mt-1 text-gray-900">{project.role}</p>
               </div>
 
               <div>
-                <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider">
+                <h2 className="text-sm font-medium text-gray-500 uppercase tracking-wider">
                   Technologies
-                </h3>
+                </h2>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {project.technologies.map((tech) => (
                     <span
@@ -114,12 +125,16 @@ export default function ProjectPage({ params }: Props) {
                 </div>
               </div>
 
-              {project.link && (
-                <div className="pt-4">
-                  <Button href={project.link} external>
-                    {project.linkLabel ?? "Visit Site"}
-                    <ExternalLink size={16} className="ml-2" />
-                  </Button>
+              {(service || project.link) && (
+                <div className="pt-4 flex flex-wrap gap-4">
+                  {service && (
+                    <Button href={service.button.href}>{service.button.label}</Button>
+                  )}
+                  {project.link && (
+                    <Button href={project.link} external variant="outline">
+                      {project.linkLabel ?? "Visit site"}
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
@@ -159,34 +174,37 @@ export default function ProjectPage({ params }: Props) {
         </Section>
       )}
 
-      {/* Case Study Content */}
-      <Section background="gray">
-        <div className="max-w-3xl">
-          {caseStudyContent ? (
-            <article className="prose prose-gray prose-lg max-w-none prose-headings:text-gray-900 prose-h1:text-3xl prose-h2:text-2xl prose-h2:mt-8 prose-h2:mb-4 prose-p:text-gray-600 prose-li:text-gray-600 prose-strong:text-gray-900 prose-hr:my-8">
-              <ReactMarkdown components={caseStudyComponents}>
-                {caseStudyContent}
-              </ReactMarkdown>
-            </article>
-          ) : (
-            <>
-              <h2 className="text-2xl font-bold text-gray-900 mb-6">
-                Project Overview
-              </h2>
-              <div className="prose prose-gray max-w-none">
-                <p>
-                  This project showcases my work on {project.title} at{" "}
-                  {project.company}. As {project.role}, I was responsible for
-                  driving product strategy and execution.
-                </p>
-              </div>
-            </>
-          )}
-        </div>
-      </Section>
+      {caseStudyContent && (
+        <Section background="gray">
+          <article className="max-w-3xl prose prose-gray prose-lg prose-headings:text-gray-900 prose-h1:text-3xl prose-h2:text-2xl prose-h2:mt-8 prose-h2:mb-4 prose-p:text-gray-600 prose-li:text-gray-600 prose-strong:text-gray-900 prose-hr:my-8">
+            <ReactMarkdown components={caseStudyComponents}>{caseStudyContent}</ReactMarkdown>
+          </article>
+        </Section>
+      )}
 
-      {/* Navigation */}
-      <Section>
+      {project.slug === "ghostery" && (
+        <Section>
+          <SectionHeader title="Six more Ghostery products" className="mb-6" />
+          <ul className="grid md:grid-cols-2 gap-x-12 border-b border-gray-300">
+            {ghosteryProducts.map((product) => (
+              <li key={product.slug} className="border-t border-gray-300 py-4">
+                <Link
+                  href={`/work/${product.slug}`}
+                  className="inline-block py-0.5 font-semibold text-accent hover:underline"
+                >
+                  {product.title}
+                </Link>
+                <p className="text-gray-600 text-sm mt-1">
+                  {product.description.split(". ")[0].replace(/\.$/, "")}.
+                </p>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {(prevProject || nextProject) && (
+      <Section padding="md">
         <div className="flex justify-between items-center">
           {prevProject ? (
             <Link
@@ -198,7 +216,7 @@ export default function ProjectPage({ params }: Props) {
                 className="mr-2 group-hover:-translate-x-1 transition-transform"
               />
               <span>
-                <span className="text-sm text-gray-400 block">Previous</span>
+                <span className="text-sm text-gray-600 block">Previous</span>
                 <span className="font-medium">{prevProject.title}</span>
               </span>
             </Link>
@@ -212,7 +230,7 @@ export default function ProjectPage({ params }: Props) {
               className="group flex items-center text-gray-600 hover:text-accent transition-colors text-right"
             >
               <span>
-                <span className="text-sm text-gray-400 block">Next</span>
+                <span className="text-sm text-gray-600 block">Next</span>
                 <span className="font-medium">{nextProject.title}</span>
               </span>
               <ArrowRight
@@ -225,6 +243,13 @@ export default function ProjectPage({ params }: Props) {
           )}
         </div>
       </Section>
+      )}
+
+      <ClosingBand
+        title={service?.question}
+        contactHref={service ? `/contact?interest=${service.button.href === "/build" ? "build" : "advise"}` : undefined}
+        second={service?.button}
+      />
     </>
   );
 }
