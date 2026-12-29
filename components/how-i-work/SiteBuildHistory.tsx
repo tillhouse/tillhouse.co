@@ -26,7 +26,7 @@ export function CommitChart() {
 
       <div
         role="img"
-        aria-label={`Bar chart of commits by month. January: ${cursorTotal} commits in Cursor, building the first version. June to November: ${claudeTotal} commits with Claude Code.`}
+        aria-label={`Bar chart of commits by month. January: ${cursorTotal} commits in Cursor, building the first version. June to December: ${claudeTotal} commits with Claude Code.`}
         className="mt-6 flex h-44 items-end gap-1.5 sm:gap-2"
       >
         {siteCommitHistory.map((m) => {
@@ -59,7 +59,9 @@ export function CommitChart() {
       <div aria-hidden="true" className="mt-2 flex gap-1.5 sm:gap-2 border-t border-gray-200 pt-2">
         {siteCommitHistory.map((m) => (
           <span key={m.month} className="flex-1 text-center text-[10px] sm:text-xs text-gray-600">
-            {m.month}
+            {/* First letter only on phones: twelve names don't fit. */}
+            {m.month[0]}
+            <span className="hidden sm:inline">{m.month.slice(1)}</span>
           </span>
         ))}
       </div>

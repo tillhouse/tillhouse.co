@@ -69,7 +69,8 @@ export const stackLayers: StackLayer[] = [
   },
 ];
 
-// Commit history of this site (tillhouse.co), by month, as of Nov 2026.
+// Commit history of this site (tillhouse.co), by month, as of Dec 29, 2026.
+// Counts commits on main, without merges.
 // cursor = commits made in Cursor; claude = commits co-authored by Claude Code.
 export const siteCommitHistory: { month: string; cursor: number; claude: number }[] = [
   { month: "Jan", cursor: 13, claude: 0 },
@@ -82,7 +83,8 @@ export const siteCommitHistory: { month: string; cursor: number; claude: number 
   { month: "Aug", cursor: 0, claude: 0 },
   { month: "Sep", cursor: 0, claude: 0 },
   { month: "Oct", cursor: 0, claude: 5 },
-  { month: "Nov", cursor: 0, claude: 4 },
+  { month: "Nov", cursor: 0, claude: 17 },
+  { month: "Dec", cursor: 0, claude: 38 },
 ];
 
 // A real loop on this site: Verdancy question -> change -> follow-up question.
