@@ -6,6 +6,7 @@ import { Button } from "@/components/Button";
 import { CheckList } from "@/components/CheckList";
 import { ClosingBand } from "@/components/ClosingBand";
 import { AskOnView } from "@/components/feedback/AskOnView";
+import { TrackLinkClicks } from "@/components/feedback/TrackLinkClicks";
 import { TrackOnView } from "@/components/feedback/TrackOnView";
 import { services, type Service } from "@/data/services";
 import { pageMetadata } from "@/lib/seo";
@@ -36,6 +37,11 @@ const notes: Partial<Record<Service["id"], ReactNode>> = {
 export default function ServicesPage() {
   return (
     <>
+      <TrackLinkClicks
+        event="advise_contact_clicked"
+        selector={'a[href^="/contact?interest=advise"]'}
+      />
+
       <Section padding="page">
         <SectionHeader
           as="h1"
@@ -44,53 +50,51 @@ export default function ServicesPage() {
           className="mb-10"
         />
 
-        <TrackOnView event="services_list_viewed" options={{ threshold: 0 }}>
-          <AskOnView
-            slug="services_missing"
-            // Taller than a phone screen, so the default 50% may never be reached.
-            options={{ threshold: 0.2 }}
-            className="border-b border-gray-300"
-          >
-            {services.map((service) => (
-              <section
-                key={service.id}
-                id={service.id}
-                aria-labelledby={`${service.id}-name`}
-                className="scroll-mt-16 grid lg:grid-cols-[17rem_1fr] gap-x-12 gap-y-5 py-10 border-t border-gray-300"
-              >
-                <div>
-                  <h2 id={`${service.id}-name`} className="text-3xl font-bold text-accent">
-                    {service.name}
-                  </h2>
-                  <p className="mt-3 text-xl font-semibold text-gray-900">{service.price}</p>
-                  <p className="text-gray-600">{service.terms}</p>
-                </div>
-                <div className="max-w-2xl">
-                  <p className="text-lg text-gray-900 mb-5">{service.intro}</p>
-                  <CheckList
-                    items={service.items.map((item) =>
-                      item.name ? (
-                        <>
-                          <strong>{item.name}:</strong> {item.text}
-                        </>
-                      ) : (
-                        item.text
-                      )
-                    )}
-                  />
-                  {notes[service.id] && (
-                    <div className="mt-5 space-y-2 text-gray-600">{notes[service.id]}</div>
+        <TrackOnView
+          event="services_list_viewed"
+          options={{ threshold: 0 }}
+          className="border-b border-gray-300"
+        >
+          {services.map((service) => (
+            <section
+              key={service.id}
+              id={service.id}
+              aria-labelledby={`${service.id}-name`}
+              className="scroll-mt-16 grid lg:grid-cols-[17rem_1fr] gap-x-12 gap-y-5 py-10 border-t border-gray-300"
+            >
+              <div>
+                <h2 id={`${service.id}-name`} className="text-3xl font-bold text-accent">
+                  {service.name}
+                </h2>
+                <p className="mt-3 text-xl font-semibold text-gray-900">{service.price}</p>
+                <p className="text-gray-600">{service.terms}</p>
+              </div>
+              <div className="max-w-2xl">
+                <p className="text-lg text-gray-900 mb-5">{service.intro}</p>
+                <CheckList
+                  items={service.items.map((item) =>
+                    item.name ? (
+                      <>
+                        <strong>{item.name}:</strong> {item.text}
+                      </>
+                    ) : (
+                      item.text
+                    )
                   )}
-                  <Button href={service.button.href} variant="outline" className="mt-7">
-                    {service.button.label}
-                  </Button>
-                </div>
-              </section>
-            ))}
-          </AskOnView>
+                />
+                {notes[service.id] && (
+                  <div className="mt-5 space-y-2 text-gray-600">{notes[service.id]}</div>
+                )}
+                <Button href={service.button.href} variant="outline" className="mt-7">
+                  {service.button.label}
+                </Button>
+              </div>
+            </section>
+          ))}
         </TrackOnView>
 
-        <AskOnView slug="pricing_clarity" options={{ threshold: 0 }} className="h-px">
+        {/* Asked once all three services and their prices have been seen. */}
+        <AskOnView slug="services_undecided" options={{ threshold: 0 }} className="h-px">
           <span />
         </AskOnView>
 

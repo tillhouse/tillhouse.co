@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Section, SectionHeader } from "@/components/Section";
 import { ClosingBand } from "@/components/ClosingBand";
 import { ProjectCard } from "@/components/ProjectCard";
-import { AskOnView } from "@/components/feedback/AskOnView";
 import { experiments, mainWork, workCard } from "@/data/work";
 import { pageMetadata } from "@/lib/seo";
 
@@ -27,17 +26,11 @@ export default function WorkPage() {
           subtitle="Products I've led, built or both."
           className="mb-10"
         />
-        <AskOnView
-          slug="work_intent"
-          // The grid is taller than a screen (several screens on phones), so
-          // the default 50% threshold is rarely or never reached.
-          options={{ threshold: 0 }}
-          className="grid md:grid-cols-2 lg:grid-cols-3 gap-8"
-        >
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
           {mainWork.map(({ slug }) => (
             <ProjectCard key={slug} as="h2" {...workCard(slug)} />
           ))}
-        </AskOnView>
+        </div>
       </Section>
 
       <Section background="gray">

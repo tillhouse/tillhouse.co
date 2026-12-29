@@ -7,8 +7,6 @@ import { ProjectCard } from "@/components/ProjectCard";
 import { HeadshotImage } from "@/components/HeadshotImage";
 import { commitTotals } from "@/components/how-i-work/GitHubActivity";
 import { AskAfterDelay } from "@/components/feedback/AskAfterDelay";
-import { AskOnExitIntent } from "@/components/feedback/AskOnExitIntent";
-import { AskFollowUp } from "@/components/feedback/AskFollowUp";
 import { TrackLinkClicks } from "@/components/feedback/TrackLinkClicks";
 import { TrackOnView } from "@/components/feedback/TrackOnView";
 import { workCard } from "@/data/work";
@@ -68,13 +66,7 @@ const steps = [
 export default function Home() {
   return (
     <>
-      <AskAfterDelay slug="homepage_problem" ms={12000} />
-      <AskFollowUp
-        after="homepage_problem"
-        ask="problem_attempts"
-        skipChoices={["Nothing pressing right now"]}
-      />
-      <AskOnExitIntent slug="homepage_exit" />
+      <AskAfterDelay slug="home_help_wanted" ms={12000} />
       <TrackLinkClicks
         event="home_services_clicked"
         selector={'a[href^="/services"], a[href="/build"]'}

@@ -4,6 +4,7 @@ import { Section, SectionHeader } from "@/components/Section";
 import { Button } from "@/components/Button";
 import { CheckList } from "@/components/CheckList";
 import { ClosingBand } from "@/components/ClosingBand";
+import { AskOnView } from "@/components/feedback/AskOnView";
 import { TrackLinkClicks } from "@/components/feedback/TrackLinkClicks";
 import { TrackOnView } from "@/components/feedback/TrackOnView";
 import { afterBuild, everyBuild, notIncluded, packages, questions } from "@/data/build";
@@ -61,27 +62,25 @@ export default function BuildPage() {
 
       <Section padding="none" className="pb-14 md:pb-20">
         <h2 className="sr-only">Packages and prices</h2>
-        <TrackOnView event="build_packages_viewed" options={{ threshold: 0.2 }}>
-          <div className="grid lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-gray-300 border-y border-gray-300 lg:py-10">
-            {packages.map((pkg) => (
-              <div
-                key={pkg.id}
-                className="flex flex-col py-8 lg:py-0 lg:px-8 lg:first:pl-0 lg:last:pr-0"
-              >
-                <h3 className="text-2xl font-bold text-gray-900">{pkg.name}</h3>
-                <p className="mt-1 text-gray-600 lg:min-h-[3rem]">{pkg.fit}</p>
-                <p className="mt-4 text-2xl font-bold text-accent">{pkg.price}</p>
-                <p className="text-gray-700">{pkg.time}</p>
-                <div className="mt-5 mb-7 flex-1">
-                  <CheckList items={pkg.items} />
-                </div>
-                <Button href={`/contact?interest=build&package=${pkg.id}`} variant="outline">
-                  Ask about a {pkg.name}
-                </Button>
+        <div className="grid lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-gray-300 border-y border-gray-300 lg:py-10">
+          {packages.map((pkg) => (
+            <div
+              key={pkg.id}
+              className="flex flex-col py-8 lg:py-0 lg:px-8 lg:first:pl-0 lg:last:pr-0"
+            >
+              <h3 className="text-2xl font-bold text-gray-900">{pkg.name}</h3>
+              <p className="mt-1 text-gray-600 lg:min-h-[3rem]">{pkg.fit}</p>
+              <p className="mt-4 text-2xl font-bold text-accent">{pkg.price}</p>
+              <p className="text-gray-700">{pkg.time}</p>
+              <div className="mt-5 mb-7 flex-1">
+                <CheckList items={pkg.items} />
               </div>
-            ))}
-          </div>
-        </TrackOnView>
+              <Button href={`/contact?interest=build&package=${pkg.id}`} variant="outline">
+                Ask about a {pkg.name}
+              </Button>
+            </div>
+          ))}
+        </div>
 
         <div className="mt-10 max-w-3xl space-y-4 text-gray-700">
           <h2 className="text-3xl font-bold text-gray-900">Price, payment and dates</h2>
@@ -99,6 +98,11 @@ export default function BuildPage() {
             for free.
           </p>
         </div>
+
+        {/* Asked once the packages, prices and terms have been seen. */}
+        <AskOnView slug="build_package_fit" options={{ threshold: 0 }} className="h-px">
+          <span />
+        </AskOnView>
       </Section>
 
       <Section background="gray">

@@ -3,7 +3,6 @@ import { Section, SectionHeader } from "@/components/Section";
 import { Button } from "@/components/Button";
 import { ClosingBand } from "@/components/ClosingBand";
 import { InteractiveResume } from "@/components/InteractiveResume";
-import { AskOnView } from "@/components/feedback/AskOnView";
 import { TrackLinkClicks } from "@/components/feedback/TrackLinkClicks";
 import { TrackOnView } from "@/components/feedback/TrackOnView";
 import { pageMetadata } from "@/lib/seo";
@@ -18,7 +17,6 @@ export const metadata: Metadata = pageMetadata({
 export default function ResumePage() {
   return (
     <>
-      <TrackLinkClicks event="resume_pdf_opened" selector='a[href="/resume.pdf"]' />
       <TrackLinkClicks
         event="resume_services_clicked"
         selector='[data-closing-band] a[href^="/services"]'
@@ -41,15 +39,9 @@ export default function ResumePage() {
           </Button>
         </div>
 
-        <AskOnView
-          slug="resume_visitor_intent"
-          // The resume is several screens tall, so the default 50% threshold
-          // is never reached. Fire as soon as any of it is on screen.
-          options={{ threshold: 0 }}
-          className="border border-gray-200 rounded-xl overflow-hidden shadow-sm"
-        >
+        <div className="border border-gray-200 rounded-xl overflow-hidden shadow-sm">
           <InteractiveResume />
-        </AskOnView>
+        </div>
       </Section>
 
       <ClosingBand />
