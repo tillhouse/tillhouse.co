@@ -5,7 +5,8 @@ interface SectionProps {
   className?: string;
   id?: string;
   background?: "white" | "gray" | "accent";
-  padding?: "sm" | "md" | "lg" | "xl";
+  /** Use "page" for the first section of a page: it clears the fixed header. */
+  padding?: "md" | "lg" | "page" | "none";
 }
 
 const backgroundStyles = {
@@ -15,10 +16,10 @@ const backgroundStyles = {
 };
 
 const paddingStyles = {
-  sm: "py-8 md:py-12",
   md: "py-12 md:py-16",
-  lg: "py-16 md:py-24",
-  xl: "py-24 md:py-32",
+  lg: "py-14 md:py-20",
+  page: "pt-28 pb-14 md:pt-32 md:pb-20",
+  none: "",
 };
 
 export function Section({
@@ -42,8 +43,7 @@ export function Section({
 interface SectionHeaderProps {
   title: string;
   subtitle?: string;
-  centered?: boolean;
-  /** Use "h1" when this is the page's main heading. Looks the same either way. */
+  /** Use "h1" for the page's main heading. It's larger. */
   as?: "h1" | "h2";
   className?: string;
 }
@@ -51,15 +51,20 @@ interface SectionHeaderProps {
 export function SectionHeader({
   title,
   subtitle,
-  centered = false,
   as: Heading = "h2",
-  className = "",
+  className = "mb-8",
 }: SectionHeaderProps) {
   return (
-    <div className={`mb-12 ${centered ? "text-center" : ""} ${className}`}>
-      <Heading className="text-3xl md:text-4xl font-bold text-gray-900">{title}</Heading>
+    <div className={className}>
+      <Heading
+        className={`font-bold text-gray-900 text-balance ${
+          Heading === "h1" ? "text-4xl md:text-5xl" : "text-3xl"
+        }`}
+      >
+        {title}
+      </Heading>
       {subtitle && (
-        <p className={`mt-4 text-lg text-gray-600 max-w-2xl ${centered ? "mx-auto" : ""}`}>
+        <p className="mt-4 text-lg text-gray-600 max-w-2xl">
           {subtitle}
         </p>
       )}

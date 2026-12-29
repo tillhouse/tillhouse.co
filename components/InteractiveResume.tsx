@@ -9,7 +9,6 @@ import {
   Users,
   Award,
   ExternalLink,
-  MessageCircle,
 } from "lucide-react";
 
 function PortfolioLink({
@@ -24,7 +23,7 @@ function PortfolioLink({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-green-600 font-semibold hover:text-green-700 hover:underline"
+      className="text-accent font-semibold hover:text-accent hover:underline"
     >
       {children}
     </a>
@@ -407,6 +406,10 @@ const RESUME_DATA = {
   },
 };
 
+/** Current roles are a brighter blue than past ones. */
+const roleColor = (period: string) =>
+  period.endsWith("Present") ? "text-primary-600" : "text-accent";
+
 interface InteractiveResumeProps {
   onOpenFullVersion?: () => void;
 }
@@ -428,18 +431,18 @@ export function InteractiveResume({ onOpenFullVersion }: InteractiveResumeProps)
       <div className="max-w-5xl mx-auto px-6 py-12 relative z-10">
         {/* Hero Section */}
         <div className="mb-12">
-          <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-3 tracking-tight">
+          <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-3 tracking-tight">
             {RESUME_DATA.summary.title}
-          </h1>
+          </h2>
 
-          <div className="text-lg text-green-600 mb-5 font-semibold">
+          <div className="text-lg text-accent mb-5 font-semibold">
             {RESUME_DATA.summary.tagline}
           </div>
 
           <div className="flex flex-wrap gap-5 mb-6 text-sm text-gray-500 items-center">
             <a
               href="mailto:jeremy@tillhouse.co"
-              className="flex items-center gap-1.5 hover:text-green-600 transition-colors"
+              className="flex items-center gap-1.5 py-1 hover:text-accent transition-colors"
             >
               <svg
                 width="14"
@@ -461,7 +464,7 @@ export function InteractiveResume({ onOpenFullVersion }: InteractiveResumeProps)
               href="https://www.linkedin.com/in/jrtillman/"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 hover:text-green-600 transition-colors"
+              className="flex items-center gap-1.5 py-1 hover:text-accent transition-colors"
             >
               <svg
                 width="14"
@@ -505,7 +508,7 @@ export function InteractiveResume({ onOpenFullVersion }: InteractiveResumeProps)
 
         {/* Career Phases */}
         <div className="mb-12">
-          <h2 className="text-xs font-bold text-green-600 tracking-widest mb-6 uppercase">
+          <h2 className="text-xs font-bold text-accent tracking-widest mb-6 uppercase">
             Career Journey
           </h2>
 
@@ -518,7 +521,7 @@ export function InteractiveResume({ onOpenFullVersion }: InteractiveResumeProps)
                 key={phase.id}
                 className={`mb-3 bg-white border-2 rounded-lg overflow-hidden transition-all duration-300 ${
                   isExpanded
-                    ? "border-green-600 shadow-md shadow-green-600/10"
+                    ? "border-accent shadow-md shadow-accent/10"
                     : "border-gray-200 shadow-sm"
                 }`}
               >
@@ -531,12 +534,12 @@ export function InteractiveResume({ onOpenFullVersion }: InteractiveResumeProps)
                   <div className="flex items-center gap-4 flex-1">
                     <div
                       className={`w-10 h-10 rounded-lg flex items-center justify-center transition-all ${
-                        isExpanded ? "bg-green-600" : "bg-gray-100"
+                        isExpanded ? "bg-accent" : "bg-gray-100"
                       }`}
                     >
                       <Icon
                         size={20}
-                        className={isExpanded ? "text-white" : "text-green-600"}
+                        className={isExpanded ? "text-white" : "text-accent"}
                       />
                     </div>
 
@@ -551,9 +554,9 @@ export function InteractiveResume({ onOpenFullVersion }: InteractiveResumeProps)
                   </div>
 
                   {isExpanded ? (
-                    <ChevronUp size={20} className="text-green-600" />
+                    <ChevronUp size={20} className="text-accent" />
                   ) : (
-                    <ChevronDown size={20} className="text-gray-400" />
+                    <ChevronDown size={20} className="text-gray-600" />
                   )}
                 </button>
 
@@ -574,13 +577,13 @@ export function InteractiveResume({ onOpenFullVersion }: InteractiveResumeProps)
                                 href={role.website}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-green-600 font-semibold hover:text-green-700 hover:underline inline-flex items-center gap-1 transition-all"
+                                className={`${roleColor(role.period)} font-semibold hover:underline inline-flex items-center gap-1 transition-all`}
                               >
                                 {role.company}
                                 <ExternalLink size={12} />
                               </a>
                             ) : (
-                              <div className="text-green-600 font-semibold">
+                              <div className={`${roleColor(role.period)} font-semibold`}>
                                 {role.company}
                               </div>
                             )}
@@ -597,7 +600,7 @@ export function InteractiveResume({ onOpenFullVersion }: InteractiveResumeProps)
                         </p>
 
                         <div className="mb-4">
-                          <div className="text-xs font-bold text-green-600 tracking-wide mb-2 uppercase">
+                          <div className="text-xs font-bold text-accent tracking-wide mb-2 uppercase">
                             Key Highlights
                           </div>
                           <ul className="m-0 pl-0 list-none">
@@ -606,7 +609,7 @@ export function InteractiveResume({ onOpenFullVersion }: InteractiveResumeProps)
                                 key={hIdx}
                                 className="text-sm leading-relaxed text-gray-600 mb-1.5 relative pl-4"
                               >
-                                <span className="absolute left-0 text-green-600 font-bold">
+                                <span className="absolute left-0 text-accent font-bold">
                                   •
                                 </span>
                                 {highlight}
@@ -619,7 +622,7 @@ export function InteractiveResume({ onOpenFullVersion }: InteractiveResumeProps)
                           {role.skills.map((skill, sIdx) => (
                             <span
                               key={sIdx}
-                              className="px-2.5 py-1 bg-green-100 border border-green-200 rounded text-xs text-green-700 font-semibold"
+                              className="px-2.5 py-1 bg-primary-50 border border-primary-200 rounded text-xs text-accent font-semibold"
                             >
                               {skill}
                             </span>
@@ -636,7 +639,7 @@ export function InteractiveResume({ onOpenFullVersion }: InteractiveResumeProps)
 
         {/* Skills */}
         <div className="mb-12">
-          <h2 className="text-xs font-bold text-green-600 tracking-widest mb-6 uppercase">
+          <h2 className="text-xs font-bold text-accent tracking-widest mb-6 uppercase">
             Core Skills & Expertise
           </h2>
 
@@ -644,9 +647,9 @@ export function InteractiveResume({ onOpenFullVersion }: InteractiveResumeProps)
             {Object.entries(RESUME_DATA.skills).map(([category, skills]) => (
               <div
                 key={category}
-                className="p-5 bg-white border-2 border-gray-200 rounded-lg shadow-sm hover:border-green-600 hover:shadow-md hover:shadow-green-600/10 transition-all"
+                className="p-5 bg-white border-2 border-gray-200 rounded-lg shadow-sm hover:border-accent hover:shadow-md hover:shadow-accent/10 transition-all"
               >
-                <div className="text-sm font-bold text-gray-900 mb-3 pb-2 border-b-2 border-green-100">
+                <div className="text-sm font-bold text-gray-900 mb-3 pb-2 border-b-2 border-primary-50">
                   {category}
                 </div>
 
@@ -654,7 +657,7 @@ export function InteractiveResume({ onOpenFullVersion }: InteractiveResumeProps)
                   {skills.map((skill, sIdx) => (
                     <span
                       key={sIdx}
-                      className="px-2.5 py-1 bg-gray-100 border border-gray-200 rounded text-xs text-gray-600 font-semibold hover:bg-green-100 hover:border-green-200 hover:text-green-700 transition-all cursor-default"
+                      className="px-2.5 py-1 bg-gray-100 border border-gray-200 rounded text-xs text-gray-600 font-semibold hover:bg-primary-50 hover:border-primary-200 hover:text-accent transition-all cursor-default"
                     >
                       {skill}
                     </span>
@@ -667,7 +670,7 @@ export function InteractiveResume({ onOpenFullVersion }: InteractiveResumeProps)
 
         {/* Education */}
         <div className="mb-8">
-          <h2 className="text-xs font-bold text-green-600 tracking-widest mb-5 uppercase">
+          <h2 className="text-xs font-bold text-accent tracking-widest mb-5 uppercase">
             Education
           </h2>
 
@@ -680,7 +683,7 @@ export function InteractiveResume({ onOpenFullVersion }: InteractiveResumeProps)
                 <div className="text-sm font-bold text-gray-900 mb-1">
                   {edu.degree}
                 </div>
-                <div className="text-sm text-green-600 font-semibold mb-1">
+                <div className="text-sm text-accent font-semibold mb-1">
                   {edu.school}
                 </div>
                 {edu.note && (
@@ -691,18 +694,6 @@ export function InteractiveResume({ onOpenFullVersion }: InteractiveResumeProps)
           </div>
         </div>
       </div>
-
-      {/* Chat Button - Links to full version */}
-      <a
-        href="https://claude.ai/artifact/4yLExh6NJUfxW7nxQGhLik"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="fixed bottom-8 right-8 px-6 py-4 rounded-full bg-green-600 border-none cursor-pointer flex items-center justify-center gap-2.5 shadow-lg shadow-green-600/30 hover:scale-105 hover:shadow-xl hover:shadow-green-600/40 transition-all z-50 text-white font-semibold text-sm no-underline"
-      >
-        <MessageCircle size={22} />
-        <span>Ask About Jeremy</span>
-        <ExternalLink size={16} />
-      </a>
 
       <style jsx>{`
         @keyframes fadeIn {

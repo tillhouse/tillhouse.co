@@ -42,13 +42,14 @@ const personJsonLd = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "Jeremy Tillman | NYC Product Executive & AI-Native Leadership",
+  title: "Jeremy Tillman | Product executive who also builds",
   description:
-    "NYC-based product executive helping startups build and scale AI-native and privacy-focused products. Fractional, interim, and full-time leadership.",
+    "Head of Product at Analog and former President of Ghostery. I advise founders and product leaders, and I build first versions of new products myself.",
   keywords: [
     "product leadership",
-    "fractional executive",
-    "AI products",
+    "product advisor",
+    "product coaching",
+    "software prototypes",
     "startup advisor",
     "product management",
   ],
@@ -73,8 +74,14 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         <VerdancyClientProvider>
           <EightBitProvider>
+            <a
+              href="#main"
+              className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:font-medium focus:text-accent"
+            >
+              Skip to content
+            </a>
             <Nav />
-            <main className="min-h-screen">{children}</main>
+            <main id="main" tabIndex={-1} className="min-h-screen outline-none">{children}</main>
             <Footer />
           </EightBitProvider>
         </VerdancyClientProvider>

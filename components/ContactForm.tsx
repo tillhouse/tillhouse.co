@@ -1,32 +1,75 @@
 "use client";
 
-import { useEffect, useState, type Ref } from "react";
+import { ReactNode, Suspense, useEffect, useRef, useState, type Ref } from "react";
+import { useSearchParams } from "next/navigation";
 import { useTrackOnView, useVerdancy } from "@verdancy/sdk/react";
 import { Button } from "@/components/Button";
-import { Send, CheckCircle, AlertCircle } from "lucide-react";
+import { packages } from "@/data/build";
 
-interface FormData {
-  name: string;
-  email: string;
-  company: string;
-  message: string;
+// Keys are the values accepted in ?interest= links. Labels go in the email subject.
+const interests = {
+  advise: "Advice or coaching",
+  build: "Something built",
+  lead: "Product leadership",
+  other: "Something else",
+};
+type Interest = keyof typeof interests;
+
+const isInterest = (value: string | null): value is Interest =>
+  value !== null && Object.hasOwn(interests, value);
+
+const emptyFields = { name: "", email: "", company: "", message: "" };
+type Field = keyof typeof emptyFields;
+type Errors = Partial<Record<"interest" | Field, string>>;
+
+function findErrors(interest: Interest | "", fields: typeof emptyFields): Errors {
+  const errors: Errors = {};
+  const email = fields.email.trim();
+  if (!interest) errors.interest = 'Choose one, even if it\'s "Something else".';
+  if (!fields.name.trim()) errors.name = "Enter your name.";
+  if (!email) errors.email = "Enter your email so I can reply.";
+  else if (!/^\S+@\S+\.\S+$/.test(email))
+    errors.email = "That email doesn't look right. Check for a typo.";
+  if (fields.message.trim().length < 20)
+    errors.message = "Add a little more, at least 20 characters.";
+  return errors;
 }
 
-interface FormStatus {
-  type: "idle" | "loading" | "success" | "error";
-  message?: string;
+/**
+ * Reads ?interest= and ?package= from the address. It's a separate component
+ * because useSearchParams needs a Suspense boundary, and this way the form
+ * itself still renders on the server.
+ */
+function FromAddress({ onChange }: { onChange: (interest: Interest | "", message: string) => void }) {
+  const params = useSearchParams();
+  const interest = params.get("interest");
+  const packageId = params.get("package");
+  useEffect(() => {
+    const pkg = interest === "build" && packages.find((p) => p.id === packageId);
+    onChange(
+      isInterest(interest) ? interest : "",
+      pkg ? `I'd like to ask about a ${pkg.name}. ` : ""
+    );
+  }, [interest, packageId, onChange]);
+  return null;
 }
 
-interface ContactFormProps {
-  /** Verdancy event slugs. Leave out to track nothing. */
-  viewedEvent?: string;
-  submittedEvent?: string;
+function ErrorText({ id, children }: { id: string; children?: string }) {
+  if (!children) return null;
+  return (
+    <p id={id} className="mb-1 text-red-700 font-medium">
+      {children}
+    </p>
+  );
 }
 
-export function ContactForm({ viewedEvent, submittedEvent }: ContactFormProps) {
+const inputStyle =
+  "w-full px-4 py-2.5 bg-white border border-gray-500 rounded-md text-gray-900 focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent";
+
+export function ContactForm() {
   const { close, track, widget } = useVerdancy();
-  // An empty slug tracks nothing.
-  const formRef = useTrackOnView<HTMLFormElement>(viewedEvent ?? "");
+  const formRef = useTrackOnView<HTMLFormElement>("contact_form_viewed");
+  const sentRef = useRef<HTMLDivElement>(null);
 
   // Question cards cover the form on phones, so put them away once it's in
   // view. Waiting questions stay available from the leaf.
@@ -39,11 +82,11 @@ export function ContactForm({ viewedEvent, submittedEvent }: ContactFormProps) {
         observer.disconnect();
         // Leave the card up if they've started an answer. Focus can't tell us:
         // the widget focuses its own text box when a question opens.
-        const fields = widget.shadowRoot?.querySelectorAll<
+        const inputs = widget.shadowRoot?.querySelectorAll<
           HTMLInputElement | HTMLTextAreaElement
         >("textarea, input");
-        const answering = Array.from(fields ?? []).some((field) =>
-          field instanceof HTMLInputElement ? field.checked : field.value.trim()
+        const answering = Array.from(inputs ?? []).some((input) =>
+          input instanceof HTMLInputElement ? input.checked : input.value.trim()
         );
         if (answering) return;
         close();
@@ -56,184 +99,170 @@ export function ContactForm({ viewedEvent, submittedEvent }: ContactFormProps) {
     return () => observer.disconnect();
   }, [close, formRef, widget]);
 
-  const [formData, setFormData] = useState<FormData>({
-    name: "",
-    email: "",
-    company: "",
-    message: "",
-  });
+  const [interest, setInterest] = useState<Interest | "">("");
+  const [fields, setFields] = useState(emptyFields);
+  const [errors, setErrors] = useState<Errors>({});
+  const [status, setStatus] = useState<"idle" | "sending" | "failed" | "sent">("idle");
+  const [sentTo, setSentTo] = useState("");
 
-  const [status, setStatus] = useState<FormStatus>({ type: "idle" });
+  // What the last link filled in, so the next one never replaces the visitor's own words.
+  const prefilled = useRef("");
+  const fillFromAddress = useRef((nextInterest: Interest | "", message: string) => {
+    setInterest(nextInterest);
+    const previous = prefilled.current;
+    prefilled.current = message;
+    setFields((f) =>
+      f.message.trim() === "" || f.message === previous ? { ...f, message } : f
+    );
+  }).current;
 
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
+  useEffect(() => {
+    if (status === "sent") sentRef.current?.focus();
+  }, [status]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setStatus({ type: "loading" });
+    if (status === "sending") return;
+    const form = e.currentTarget;
 
+    const found = findErrors(interest, fields);
+    setErrors(found);
+    setStatus("idle");
+    const first = (["interest", "name", "email", "message"] as const).find((k) => found[k]);
+    if (first || !interest) {
+      form.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+      return;
+    }
+
+    setStatus("sending");
+    const label = interests[interest];
     try {
-      // Web3Forms integration
       const response = await fetch("https://api.web3forms.com/submit", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           access_key: process.env.NEXT_PUBLIC_WEB3FORMS_KEY,
-          ...formData,
-          subject: `New message from ${formData.name} via tillhouse.co`,
+          ...fields,
+          interest: label,
+          subject: `${label}: new message from ${fields.name} via tillhouse.co`,
         }),
       });
-
       const result = await response.json();
-
-      if (result.success) {
-        setStatus({
-          type: "success",
-          message: "Thanks for reaching out! I'll get back to you soon.",
-        });
-        setFormData({ name: "", email: "", company: "", message: "" });
-        if (submittedEvent) track(submittedEvent);
-      } else {
-        throw new Error(result.message || "Something went wrong");
-      }
-    } catch (error) {
-      setStatus({
-        type: "error",
-        message: "Failed to send message. Please try again or email me directly.",
-      });
+      if (!result.success) throw new Error(result.message);
+    } catch {
+      setStatus("failed");
+      return;
     }
+    setSentTo(fields.email.trim());
+    setStatus("sent");
+    track("contact_submitted");
   };
 
-  if (status.type === "success") {
+  if (status === "sent") {
     return (
-      <div className="bg-green-50 border border-green-200 rounded-lg p-6 text-center">
-        <CheckCircle size={48} className="mx-auto text-green-500 mb-4" />
-        <h3 className="text-lg font-semibold text-green-900">Message Sent!</h3>
-        <p className="mt-2 text-green-700">{status.message}</p>
-        <button
-          onClick={() => setStatus({ type: "idle" })}
-          className="mt-4 text-green-600 hover:text-green-800 underline text-sm"
-        >
-          Send another message
-        </button>
+      <div ref={sentRef} tabIndex={-1} className="border-l-4 border-green-700 pl-5 outline-none">
+        <h2 className="text-2xl font-bold text-gray-900">Message sent</h2>
+        <p className="mt-2 text-gray-700">
+          Thanks. It&apos;s in my inbox, and I&apos;ll reply to{" "}
+          <span className="font-medium break-all">{sentTo}</span> within two working days.
+        </p>
+        <Button href="/work" variant="outline" className="mt-6">
+          See my work
+        </Button>
       </div>
     );
   }
+
+  const field = (
+    name: Field,
+    label: ReactNode,
+    input: { type?: string; autoComplete?: string; multiline?: boolean }
+  ) => {
+    const props = {
+      id: name,
+      name,
+      value: fields[name],
+      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const { value } = e.target;
+        setFields((f) => ({ ...f, [name]: value }));
+      },
+      autoComplete: input.autoComplete,
+      "aria-required": name !== "company",
+      "aria-invalid": Boolean(errors[name]),
+      "aria-describedby": errors[name] ? `${name}-error` : undefined,
+      className: inputStyle,
+    };
+    return (
+      <div>
+        <label htmlFor={name} className="block mb-1 font-medium text-gray-900">
+          {label}
+        </label>
+        <ErrorText id={`${name}-error`}>{errors[name]}</ErrorText>
+        {input.multiline ? <textarea rows={5} {...props} /> : <input type={input.type} {...props} />}
+      </div>
+    );
+  };
 
   return (
     <form
       // Same React 18 ref cast as AskOnView.
       ref={formRef as Ref<HTMLFormElement>}
       onSubmit={handleSubmit}
+      noValidate
       className="space-y-6"
     >
-      {status.type === "error" && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
-          <AlertCircle size={20} className="text-red-500 flex-shrink-0 mt-0.5" />
-          <p className="text-red-700 text-sm">{status.message}</p>
+      <Suspense fallback={null}>
+        <FromAddress onChange={fillFromAddress} />
+      </Suspense>
+
+      {status === "failed" && (
+        <div role="alert" className="border-l-4 border-red-700 pl-4 text-gray-900">
+          <p className="font-semibold">Your message didn&apos;t send.</p>
+          <p>
+            What you wrote is still here. Try again, or email{" "}
+            <a href="mailto:jeremy@tillhouse.co" className="text-accent underline">
+              jeremy@tillhouse.co
+            </a>
+            .
+          </p>
         </div>
       )}
 
-      <div>
-        <label
-          htmlFor="name"
-          className="block text-sm font-medium text-gray-700 mb-1"
-        >
-          Name <span className="text-red-500">*</span>
-        </label>
-        <input
-          type="text"
-          id="name"
-          name="name"
-          required
-          value={formData.name}
-          onChange={handleChange}
-          className="w-full px-4 py-2.5 border border-gray-300 rounded-md focus:ring-2 focus:ring-accent focus:border-accent transition-colors"
-          placeholder="Your name"
-        />
-      </div>
+      <fieldset aria-describedby={errors.interest ? "interest-error" : undefined}>
+        <legend className="mb-2 font-medium text-gray-900">What are you looking for?</legend>
+        <ErrorText id="interest-error">{errors.interest}</ErrorText>
+        <div className="space-y-1">
+          {(Object.keys(interests) as Interest[]).map((key) => (
+            <label key={key} className="flex items-center gap-3 py-1.5 text-gray-900 cursor-pointer">
+              <input
+                type="radio"
+                name="interest"
+                value={key}
+                checked={interest === key}
+                onChange={() => setInterest(key)}
+                aria-describedby={errors.interest ? "interest-error" : undefined}
+                className="w-5 h-5 accent-accent flex-shrink-0"
+              />
+              {interests[key]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
-      <div>
-        <label
-          htmlFor="email"
-          className="block text-sm font-medium text-gray-700 mb-1"
-        >
-          Email <span className="text-red-500">*</span>
-        </label>
-        <input
-          type="email"
-          id="email"
-          name="email"
-          required
-          value={formData.email}
-          onChange={handleChange}
-          className="w-full px-4 py-2.5 border border-gray-300 rounded-md focus:ring-2 focus:ring-accent focus:border-accent transition-colors"
-          placeholder="you@example.com"
-        />
-      </div>
+      {field("name", "Your name", { type: "text", autoComplete: "name" })}
+      {field("email", "Email", { type: "email", autoComplete: "email" })}
+      {field(
+        "company",
+        <>
+          Company <span className="font-normal text-gray-600">(optional)</span>
+        </>,
+        { type: "text", autoComplete: "organization" }
+      )}
+      {field("message", "What's going on?", { multiline: true })}
 
-      <div>
-        <label
-          htmlFor="company"
-          className="block text-sm font-medium text-gray-700 mb-1"
-        >
-          Company <span className="text-gray-400">(optional)</span>
-        </label>
-        <input
-          type="text"
-          id="company"
-          name="company"
-          value={formData.company}
-          onChange={handleChange}
-          className="w-full px-4 py-2.5 border border-gray-300 rounded-md focus:ring-2 focus:ring-accent focus:border-accent transition-colors"
-          placeholder="Your company"
-        />
-      </div>
-
-      <div>
-        <label
-          htmlFor="message"
-          className="block text-sm font-medium text-gray-700 mb-1"
-        >
-          Message <span className="text-red-500">*</span>
-        </label>
-        <textarea
-          id="message"
-          name="message"
-          required
-          minLength={20}
-          rows={5}
-          value={formData.message}
-          onChange={handleChange}
-          className="w-full px-4 py-2.5 border border-gray-300 rounded-md focus:ring-2 focus:ring-accent focus:border-accent transition-colors resize-none"
-          placeholder="Tell me about your project or how I can help..."
-        />
-      </div>
-
-      <Button
-        type="submit"
-        disabled={status.type === "loading"}
-        className="w-full"
-      >
-        {status.type === "loading" ? (
-          <>
-            <span className="animate-spin mr-2">⏳</span>
-            Sending...
-          </>
-        ) : (
-          <>
-            Send Message
-            <Send size={18} className="ml-2" />
-          </>
-        )}
+      <Button type="submit" disabled={status === "sending"} className="w-full sm:w-auto">
+        {status === "sending" ? "Sending..." : "Send message"}
       </Button>
     </form>
   );
 }
-

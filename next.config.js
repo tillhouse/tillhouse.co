@@ -3,6 +3,12 @@ const nextConfig = {
   images: {
     remotePatterns: [],
   },
+  async redirects() {
+    return [
+      { source: "/ai-lab", destination: "/how-i-work", permanent: true },
+      { source: "/contact-us", destination: "/contact", permanent: true },
+    ];
+  },
   async rewrites() {
     return [
       // Ship It! is a static Vite build copied into public/shipit/ by the

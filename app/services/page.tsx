@@ -1,63 +1,118 @@
 import { Metadata } from "next";
+import Link from "next/link";
+import { ReactNode } from "react";
 import { Section, SectionHeader } from "@/components/Section";
-import { ServiceCard } from "@/components/ServiceCard";
-import { ContactForm } from "@/components/ContactForm";
+import { Button } from "@/components/Button";
+import { CheckList } from "@/components/CheckList";
+import { ClosingBand } from "@/components/ClosingBand";
 import { AskOnView } from "@/components/feedback/AskOnView";
+import { TrackLinkClicks } from "@/components/feedback/TrackLinkClicks";
 import { TrackOnView } from "@/components/feedback/TrackOnView";
-import { services } from "@/data/services";
+import { services, type Service } from "@/data/services";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Services | Jeremy Tillman | NYC Product Leadership",
+  title: "Services | Jeremy Tillman",
   description:
-    "NYC-based fractional, interim, and full-time product leadership for startups. Advisory, coaching, and hands-on execution to ship better products.",
+    "Three ways to work with Jeremy Tillman: regular advice and coaching, small fixed-price builds, and product leadership. With prices.",
   path: "/services",
 });
+
+const notes: Partial<Record<Service["id"], ReactNode>> = {
+  advise: (
+    <>
+      <p>Want less than that? A single one-hour call is $500.</p>
+      <p>
+        I coached founders and their teams at{" "}
+        <Link href="/work/25madison" className="text-accent font-medium hover:underline">
+          25madison
+        </Link>
+        , a New York venture studio, on testing ideas with customers before building them.
+      </p>
+    </>
+  ),
+  lead: <p>I can&apos;t always take this on, so ask about timing first.</p>,
+};
 
 export default function ServicesPage() {
   return (
     <>
-      <Section className="pt-32">
+      <TrackLinkClicks
+        event="advise_contact_clicked"
+        selector={'a[href^="/contact?interest=advise"]'}
+      />
+
+      <Section padding="page">
         <SectionHeader
           as="h1"
           title="Services"
-          subtitle="NYC-based product leadership for founders in New York City, Manhattan, and beyond."
-          className="!mb-4"
+          subtitle="Three ways to work with me."
+          className="mb-10"
         />
-        <div className="mb-12">
-          <a href="#contact" className="font-medium text-accent underline underline-offset-4">
-            Get in touch
-          </a>
-        </div>
 
-        <TrackOnView event="services_list_viewed">
-          <AskOnView slug="services_missing" className="space-y-6">
-            {services.map((service) => (
-              <ServiceCard key={service.title} service={service} />
-            ))}
-          </AskOnView>
+        <TrackOnView
+          event="services_list_viewed"
+          options={{ threshold: 0 }}
+          className="border-b border-gray-300"
+        >
+          {services.map((service) => (
+            <section
+              key={service.id}
+              id={service.id}
+              aria-labelledby={`${service.id}-name`}
+              className="scroll-mt-16 grid lg:grid-cols-[17rem_1fr] gap-x-12 gap-y-5 py-10 border-t border-gray-300"
+            >
+              <div>
+                <h2 id={`${service.id}-name`} className="text-3xl font-bold text-accent">
+                  {service.name}
+                </h2>
+                <p className="mt-3 text-xl font-semibold text-gray-900">{service.price}</p>
+                <p className="text-gray-600">{service.terms}</p>
+              </div>
+              <div className="max-w-2xl">
+                <p className="text-lg text-gray-900 mb-5">{service.intro}</p>
+                <CheckList
+                  items={service.items.map((item) =>
+                    item.name ? (
+                      <>
+                        <strong>{item.name}:</strong> {item.text}
+                      </>
+                    ) : (
+                      item.text
+                    )
+                  )}
+                />
+                {notes[service.id] && (
+                  <div className="mt-5 space-y-2 text-gray-600">{notes[service.id]}</div>
+                )}
+                <Button href={service.button.href} variant="outline" className="mt-7">
+                  {service.button.label}
+                </Button>
+              </div>
+            </section>
+          ))}
         </TrackOnView>
-        {/* Asked once the prices have been seen, before the contact form. */}
-        <AskOnView slug="pricing_clarity" options={{ threshold: 0 }} className="h-px">
-          {null}
-        </AskOnView>
-      </Section>
 
-      {/* Contact Section */}
-      <Section background="gray" id="contact" className="scroll-mt-20">
-        <div className="max-w-2xl mx-auto">
-          <SectionHeader
-            title="Let's Talk"
-            subtitle="Send a message and I'll get back to you."
-            centered
-          />
-          <ContactForm
-            viewedEvent="contact_form_viewed"
-            submittedEvent="contact_submitted"
-          />
+        {/* Asked once all three services and their prices have been seen. */}
+        <AskOnView slug="services_undecided" options={{ threshold: 0 }} className="h-px">
+          <span />
+        </AskOnView>
+
+        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
+          <p className="text-lg text-gray-700">Want my full background?</p>
+          <Button href="/resume" variant="outline">
+            See my resume
+          </Button>
         </div>
       </Section>
+
+      {/* id="contact" keeps old /services#contact links working. */}
+      <ClosingBand
+        id="contact"
+        title="Not sure which one fits?"
+        text="Tell me what you're stuck on and I'll say which one fits, or if none do."
+        second={null}
+      />
     </>
   );
 }
-

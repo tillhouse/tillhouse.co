@@ -1,5 +1,5 @@
 import { MessageCircleQuestion, Rocket } from "lucide-react";
-import { pricingLoop, siteCommitHistory } from "@/data/aiLab";
+import { pricingLoop, siteCommitHistory } from "@/data/howIWork";
 
 const cursorTotal = siteCommitHistory.reduce((n, m) => n + m.cursor, 0);
 const claudeTotal = siteCommitHistory.reduce((n, m) => n + m.claude, 0);
@@ -26,7 +26,7 @@ export function CommitChart() {
 
       <div
         role="img"
-        aria-label={`Bar chart of commits by month. January: ${cursorTotal} commits in Cursor, building the first version. June to November: ${claudeTotal} commits with Claude Code.`}
+        aria-label={`Bar chart of commits by month. January: ${cursorTotal} commits in Cursor, building the first version. June to December: ${claudeTotal} commits with Claude Code.`}
         className="mt-6 flex h-44 items-end gap-1.5 sm:gap-2"
       >
         {siteCommitHistory.map((m) => {
@@ -58,51 +58,48 @@ export function CommitChart() {
       </div>
       <div aria-hidden="true" className="mt-2 flex gap-1.5 sm:gap-2 border-t border-gray-200 pt-2">
         {siteCommitHistory.map((m) => (
-          <span key={m.month} className="flex-1 text-center text-[10px] sm:text-xs text-gray-400">
-            {m.month}
+          <span key={m.month} className="flex-1 text-center text-[10px] sm:text-xs text-gray-600">
+            {/* First letter only on phones: twelve names don't fit. */}
+            {m.month[0]}
+            <span className="hidden sm:inline">{m.month.slice(1)}</span>
           </span>
         ))}
       </div>
       <p className="mt-4 text-sm text-gray-600">
-        A one-week sprint in Cursor shipped the first version. Since June, every
-        change has been made with Claude Code.
+        A one-week sprint in Cursor shipped the first version. Since June,
+        nearly every change has been made with Claude Code.
       </p>
     </figure>
   );
 }
 
+/** A real run of the loop on this site: ask, ship, ask again. */
 export function PricingLoop() {
   return (
-    <div className="bg-white border border-gray-200 rounded-lg p-6">
-      <p className="font-semibold text-gray-900">One loop on this site</p>
-      <p className="mt-1 text-sm text-gray-600">
-        The Services page, October 2026: ask, ship, ask again.
-      </p>
-      <ol className="mt-6 relative space-y-5 before:absolute before:left-[15px] before:top-2 before:bottom-2 before:w-px before:bg-gray-200">
-        {pricingLoop.map((item, i) => {
-          const isAsk = item.kind === "ask";
-          const Icon = isAsk ? MessageCircleQuestion : Rocket;
-          return (
-            <li key={i} className="relative flex gap-4">
-              <span
-                className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                  isAsk
-                    ? "bg-primary-50 text-accent ring-1 ring-primary-200"
-                    : "bg-accent text-white"
-                }`}
-              >
-                <Icon size={16} aria-hidden="true" />
-              </span>
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-                  {item.date} · {isAsk ? "Asked with Verdancy" : "Shipped with Claude Code"}
-                </p>
-                <p className="text-sm text-gray-800">{item.text}</p>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
+    <ol className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+      {pricingLoop.map((item, i) => {
+        const isAsk = item.kind === "ask";
+        const Icon = isAsk ? MessageCircleQuestion : Rocket;
+        return (
+          <li key={i} className="flex gap-4">
+            <span
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                isAsk
+                  ? "bg-primary-50 text-accent ring-1 ring-primary-200"
+                  : "bg-accent text-white"
+              }`}
+            >
+              <Icon size={16} aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm text-gray-600">
+                {item.date} · {isAsk ? "Asked with Verdancy" : "Shipped with Claude Code"}
+              </p>
+              <p className="mt-1 text-gray-800">{item.text}</p>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

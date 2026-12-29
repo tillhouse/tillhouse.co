@@ -1,4 +1,4 @@
-import { stackLayers } from "@/data/aiLab";
+import { stackLayers } from "@/data/howIWork";
 
 // Darkest layer sits closest to users; shades lighten toward prototyping.
 const layerStyles = [
@@ -21,7 +21,7 @@ export function StackDiagram() {
       {/* Axis */}
       <div
         aria-hidden="true"
-        className="hidden sm:flex flex-col items-center text-xs font-medium text-gray-400"
+        className="hidden sm:flex flex-col items-center text-xs font-medium text-gray-600"
       >
         <span className="whitespace-nowrap [writing-mode:vertical-rl] rotate-180">
           Closer to users

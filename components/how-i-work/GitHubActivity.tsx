@@ -55,22 +55,28 @@ function buildWeeks() {
   return weeks;
 }
 
+/** Also used on Home, so both pages always show the same numbers. */
+export const commitTotals = {
+  commits: data.totals.commits.toLocaleString("en-US"),
+  aiShare: data.totals.commits
+    ? Math.round((data.totals.ai / data.totals.commits) * 100)
+    : 0,
+};
+
 export function GitHubStats() {
-  const { commits, ai } = data.totals;
-  const aiShare = commits ? Math.round((ai / commits) * 100) : 0;
   const busiest = data.months.reduce((a, b) => (b.commits > a.commits ? b : a), data.months[0]);
   const activeDays = Object.keys(data.days).length;
   const [y, m] = busiest.month.split("-");
 
   const stats = [
-    { value: commits.toLocaleString("en-US"), label: "commits in the last 12 months" },
-    { value: `${aiShare}%`, label: "co-authored with Claude Code (at least)" },
+    { value: commitTotals.commits, label: "commits in the last 12 months" },
+    { value: `${commitTotals.aiShare}%`, label: "co-authored with Claude Code (at least)" },
     { value: activeDays.toLocaleString("en-US"), label: "days with at least one commit" },
     { value: busiest.commits.toLocaleString("en-US"), label: `commits in ${MONTH_NAMES[Number(m) - 1]} ${y}, the busiest month` },
   ];
 
   return (
-    <dl className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <dl className="grid grid-cols-2 gap-4">
       {stats.map((s) => (
         <div key={s.label} className="bg-white border border-gray-200 rounded-lg p-5">
           <dt className="sr-only">{s.label}</dt>
@@ -113,7 +119,7 @@ export function ContributionHeatmap() {
       >
         <div
           aria-hidden="true"
-          className="grid gap-[2px] sm:gap-[3px] text-[10px] text-gray-400 mb-1"
+          className="grid gap-[2px] sm:gap-[3px] text-[10px] text-gray-600 mb-1"
           style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}
         >
           {monthLabels.map((label, i) => (
@@ -144,7 +150,7 @@ export function ContributionHeatmap() {
           href={data.profileUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center text-accent hover:text-accent/80 font-medium text-sm transition-colors"
+          className="inline-flex items-center py-1 text-accent hover:text-accent/80 font-medium text-sm transition-colors"
         >
           <Github size={16} className="mr-1" />
           github.com/tillhouse
@@ -207,8 +213,12 @@ export function AiShareChart() {
       </div>
       <div aria-hidden="true" className="mt-2 flex gap-1.5 sm:gap-2 border-t border-gray-200 pt-2">
         {months.map((m) => (
-          <span key={m.month} className="flex-1 text-center text-[10px] sm:text-xs text-gray-400">
-            {MONTH_NAMES[Number(m.month.slice(5)) - 1]}
+          <span key={m.month} className="flex-1 text-center text-[10px] sm:text-xs text-gray-600">
+            {/* First letter only on phones: thirteen full names don't fit. */}
+            {MONTH_NAMES[Number(m.month.slice(5)) - 1][0]}
+            <span className="hidden sm:inline">
+              {MONTH_NAMES[Number(m.month.slice(5)) - 1].slice(1)}
+            </span>
           </span>
         ))}
       </div>

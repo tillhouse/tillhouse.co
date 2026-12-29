@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Snapshot of Jeremy's GitHub commit activity for the AI Lab page.
+// Snapshot of Jeremy's GitHub commit activity for the How I work page and Home.
 //
 // Run locally with `npm run github-stats` (needs the GitHub CLI signed in as
 // tillhouse). It uses commit search, which includes private repos you can

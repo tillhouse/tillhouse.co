@@ -8,7 +8,7 @@ export function QuestionBlock() {
   return (
     <button
       onClick={toggleEightBit}
-      className={`transition-colors relative group ${isEightBit ? "text-yellow-500" : "text-gray-600 hover:text-accent"}`}
+      className={`p-1 transition-colors relative group ${isEightBit ? "text-yellow-500" : "text-gray-600 hover:text-accent"}`}
       aria-label="Toggle 8-bit mode"
       title="???"
     >
