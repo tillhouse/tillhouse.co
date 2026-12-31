@@ -19,7 +19,7 @@ export const projects: Project[] = [
     title: "Verdancy.ai",
     company: "Moonfoot Labs",
     description:
-      "Embedded user research and analytics agent for Claude Code and other AI coding agents: a widget asks real users short questions tied to product hypotheses, and the coding agent reads the answers and acts on them.",
+      "A small card in your app asks real users short questions. The AI tool you build with reads the answers and suggests what to change.",
     metaDescription:
       "Verdancy.ai is an embedded user research and analytics agent for Claude Code and other AI coding agents, built at Moonfoot Labs.",
     role: "Co-Founder & Head of Product",
@@ -96,6 +96,7 @@ export const projects: Project[] = [
     ],
     technologies: ["Consumer Security", "Mobile", "2FA", "AI-Native Building"],
     link: "https://authmonster.app",
+    linkLabel: "Get AuthMonster",
   },
   {
     slug: "25madison",
