@@ -26,11 +26,14 @@ export function pageMetadata({
   description,
   path,
   image = HEADSHOT,
+  publishedTime,
 }: {
   title: string;
   description: string;
   path: string;
   image?: PreviewImage;
+  /** Set for a post, as YYYY-MM-DD: its link preview is then an article. */
+  publishedTime?: string;
 }): Metadata {
   return {
     title,
@@ -42,7 +45,7 @@ export function pageMetadata({
       url: path,
       siteName: "Tillhouse",
       locale: "en_US",
-      type: "website",
+      ...(publishedTime ? { type: "article", publishedTime } : { type: "website" }),
       images: [image],
     },
     twitter: {

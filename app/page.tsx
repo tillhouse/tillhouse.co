@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Section, SectionHeader } from "@/components/Section";
 import { Button } from "@/components/Button";
 import { ClosingBand } from "@/components/ClosingBand";
+import { LatestWriting } from "@/components/LatestWriting";
 import { ProductCard } from "@/components/ProductCard";
 import { HeadshotImage } from "@/components/HeadshotImage";
 import { commitTotals } from "@/components/how-i-work/GitHubActivity";
@@ -204,6 +205,8 @@ export default function Home() {
           </Button>
         </div>
       </Section>
+
+      <LatestWriting title="Latest writing" />
 
       <ClosingBand />
     </>
