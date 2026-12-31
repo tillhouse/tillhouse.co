@@ -31,7 +31,7 @@ export function ProductCard({ slug, as: Heading = "h3" }: { slug: string; as?: "
           alt=""
           fill
           sizes="(min-width: 1024px) 22rem, (min-width: 768px) 50vw, 100vw"
-          className={`object-cover ${card.imageClass ?? ""}`}
+          className={`object-cover ${card.cropFromBottomRight ? "object-right-bottom" : ""}`}
         />
       </Link>
       <div className="p-6 pb-0">

@@ -6,7 +6,8 @@ export interface ProductCardData {
   /** Finishes "Yours could be:". */
   idea: string;
   image: string;
-  imageClass?: string;
+  /** Crop the picture from its bottom right instead of its center. */
+  cropFromBottomRight?: boolean;
   /** The main button. Verdancy's opens the widget on this site, so it has none. */
   button?: { href: string; label: string };
 }
@@ -27,7 +28,7 @@ export const productCards: Record<string, ProductCardData> = {
       "Asks your app's users short questions, then hands the answers to the AI tool you build with. It's running on this site.",
     idea: "a quick check-in inside your app, so customers tell you what's wrong.",
     image: "/images/projects/Verdancy/widget/01-question-card.png",
-    imageClass: "object-right-bottom",
+    cropFromBottomRight: true,
   },
   authmonster: {
     name: "AuthMonster",
