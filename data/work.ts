@@ -112,9 +112,9 @@ export const experiments: Experiment[] = [
     link: { href: "https://swimguru.lovable.app", label: "Open the demo" },
   },
   {
-    title: "2025 Wrapped",
-    description: "A visual recap of my 2025.",
-    image: "/images/projects/2025 Wrapped/2025 Wrapped.png",
-    link: { href: "/wrapped", label: "Open the recap" },
+    title: "2026 Wrapped",
+    description: "My year in a 60-second video.",
+    image: "/images/projects/2026 Wrapped/wrapped-2026-poster.jpg",
+    link: { href: "/wrapped", label: "Watch the video" },
   },
 ];
