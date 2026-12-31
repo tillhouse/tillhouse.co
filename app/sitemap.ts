@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { projects } from "@/data/projects";
+import { posts } from "@/data/writing";
 import { hasCaseStudy } from "@/lib/caseStudies";
 import { SITE_URL } from "@/lib/seo";
 
@@ -21,7 +22,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     .filter((project) => hasCaseStudy(project.slug))
     .map((project) => `/work/${project.slug}`);
 
-  return [...pages, ...caseStudies].map((path) => ({
+  // /writing is a 404 until there's a post.
+  const writing = posts.length
+    ? ["/writing", ...posts.map((post) => `/writing/${post.slug}`)]
+    : [];
+
+  return [...pages, ...caseStudies, ...writing].map((path) => ({
     url: `${SITE_URL}${path}`,
   }));
 }

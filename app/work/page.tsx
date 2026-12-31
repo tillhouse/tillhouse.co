@@ -4,6 +4,8 @@ import Link from "next/link";
 import { Section, SectionHeader } from "@/components/Section";
 import { ClosingBand } from "@/components/ClosingBand";
 import { ProjectCard } from "@/components/ProjectCard";
+import { ProductCard } from "@/components/ProductCard";
+import { productCards } from "@/data/productCards";
 import { experiments, mainWork, workCard } from "@/data/work";
 import { pageMetadata } from "@/lib/seo";
 
@@ -27,9 +29,13 @@ export default function WorkPage() {
           className="mb-10"
         />
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {mainWork.map(({ slug }) => (
-            <ProjectCard key={slug} as="h2" {...workCard(slug)} />
-          ))}
+          {mainWork.map(({ slug }) =>
+            slug in productCards ? (
+              <ProductCard key={slug} slug={slug} as="h2" />
+            ) : (
+              <ProjectCard key={slug} as="h2" {...workCard(slug)} />
+            ),
+          )}
         </div>
       </Section>
 

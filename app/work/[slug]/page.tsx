@@ -8,6 +8,7 @@ import { Section, SectionHeader } from "@/components/Section";
 import { Button } from "@/components/Button";
 import { ClosingBand } from "@/components/ClosingBand";
 import { ImageCarousel } from "@/components/ImageCarousel";
+import { VerdancyDemo } from "@/components/VerdancyDemo";
 import { projects } from "@/data/projects";
 import { ghosteryProducts, isGhosteryProduct, mainWork, serviceFor } from "@/data/work";
 import { getCaseStudyContent } from "@/lib/caseStudies";
@@ -125,7 +126,15 @@ export default function ProjectPage({ params }: Props) {
                 </div>
               </div>
 
-              {(service || project.link) && (
+              {project.slug === "verdancy" ? (
+                <div className="pt-4">
+                  <VerdancyDemo variant="primary">
+                    <Button href={project.link} external variant="outline">
+                      Visit site
+                    </Button>
+                  </VerdancyDemo>
+                </div>
+              ) : (service || project.link) && (
                 <div className="pt-4 flex flex-wrap gap-4">
                   {service && (
                     <Button href={service.button.href}>{service.button.label}</Button>

@@ -3,6 +3,7 @@ import { Section } from "@/components/Section";
 import { Button } from "@/components/Button";
 import { ClosingBand } from "@/components/ClosingBand";
 import { HeadshotImage } from "@/components/HeadshotImage";
+import { LatestWriting } from "@/components/LatestWriting";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
@@ -58,6 +59,8 @@ export default function AboutPage() {
           </div>
         </div>
       </Section>
+
+      <LatestWriting title="What I've written" background="gray" />
 
       <ClosingBand />
     </>

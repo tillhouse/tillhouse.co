@@ -3,13 +3,14 @@ import Link from "next/link";
 import { Section, SectionHeader } from "@/components/Section";
 import { Button } from "@/components/Button";
 import { ClosingBand } from "@/components/ClosingBand";
-import { ProjectCard } from "@/components/ProjectCard";
+import { LatestWriting } from "@/components/LatestWriting";
+import { ProductCard } from "@/components/ProductCard";
 import { HeadshotImage } from "@/components/HeadshotImage";
 import { commitTotals } from "@/components/how-i-work/GitHubActivity";
 import { AskAfterDelay } from "@/components/feedback/AskAfterDelay";
 import { TrackLinkClicks } from "@/components/feedback/TrackLinkClicks";
 import { TrackOnView } from "@/components/feedback/TrackOnView";
-import { workCard } from "@/data/work";
+import { productCards } from "@/data/productCards";
 import { pageMetadata } from "@/lib/seo";
 import { ArrowRight } from "lucide-react";
 
@@ -72,6 +73,11 @@ export default function Home() {
         selector={'a[href^="/services"], a[href="/build"]'}
       />
       <TrackLinkClicks event="home_build_clicked" selector={'a[href="/build"]'} />
+      <TrackLinkClicks event="try_ship_it_clicked" selector={'a[href="/shipit"]'} />
+      <TrackLinkClicks
+        event="try_authmonster_clicked"
+        selector={'a[href="https://authmonster.app"]'}
+      />
 
       <Section padding="none" className="pt-28 pb-14 md:pt-32 md:pb-20 lg:pt-36">
         <div className="grid lg:grid-cols-2 gap-10 lg:gap-12 items-center">
@@ -158,6 +164,23 @@ export default function Home() {
 
       <Section>
         <SectionHeader
+          title="Try what I've built"
+          subtitle="Three products you can use today. See if they give you any ideas."
+        />
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {Object.keys(productCards).map((slug) => (
+            <ProductCard key={slug} slug={slug} />
+          ))}
+        </div>
+        <div className="mt-8">
+          <Button href="/work" variant="outline">
+            See my work
+          </Button>
+        </div>
+      </Section>
+
+      <Section background="gray">
+        <SectionHeader
           title="How I work"
           subtitle="The same four steps, for a weekend idea or a paying customer."
         />
@@ -183,19 +206,7 @@ export default function Home() {
         </div>
       </Section>
 
-      <Section background="gray">
-        <SectionHeader title="Some of my work" />
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {["analog", "verdancy", "ghostery"].map((slug) => (
-            <ProjectCard key={slug} {...workCard(slug)} />
-          ))}
-        </div>
-        <div className="mt-8">
-          <Button href="/work" variant="outline">
-            See my work
-          </Button>
-        </div>
-      </Section>
+      <LatestWriting title="Latest writing" />
 
       <ClosingBand />
     </>

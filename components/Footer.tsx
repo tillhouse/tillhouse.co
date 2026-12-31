@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { navLinks } from "@/data/nav";
+import { posts } from "@/data/writing";
+import { showWritingLinks } from "@/lib/writing";
 import { QuestionBlock } from "./QuestionBlock";
 
 const linkStyle = "inline-block py-1 text-gray-700 hover:text-accent transition-colors";
@@ -27,6 +29,13 @@ export function Footer() {
         </ul>
 
         <ul>
+          {showWritingLinks(posts) && (
+            <li>
+              <Link href="/writing" className={linkStyle}>
+                Writing
+              </Link>
+            </li>
+          )}
           <li>
             <Link href="/build" className={linkStyle}>
               Build
