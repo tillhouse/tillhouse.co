@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { navLinks } from "@/data/nav";
 
 export function Nav() {
@@ -32,6 +33,7 @@ export function Nav() {
 
   return (
     <header className="fixed top-0 inset-x-0 z-50 bg-white border-b border-gray-200">
+      <AnnouncementBanner />
       <nav
         aria-label="Main"
         className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3"
