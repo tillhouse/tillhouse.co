@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/Button";
+import { VerdancyDemo } from "@/components/VerdancyDemo";
 import { productCards } from "@/data/productCards";
 
 /**
@@ -52,9 +53,7 @@ export function ProductCard({ slug, as: Heading = "h3" }: { slug: string; as?: "
             <span className="sr-only"> (opens in a new tab)</span>
           </Button>
         ) : (
-          <Button href="https://verdancy.ai" variant="outline" external className="w-full">
-            Visit site
-          </Button>
+          <VerdancyDemo fullWidth />
         )}
         <Link
           href={caseStudy}
