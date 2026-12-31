@@ -117,7 +117,11 @@ export function ContactForm() {
   }).current;
 
   useEffect(() => {
-    if (status === "sent") sentRef.current?.focus();
+    if (status !== "sent") return;
+    // Focusing alone can leave the heading behind the sticky header, because
+    // the confirmation is much shorter than the form it replaces.
+    sentRef.current?.focus({ preventScroll: true });
+    sentRef.current?.scrollIntoView({ block: "nearest" });
   }, [status]);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -160,7 +164,7 @@ export function ContactForm() {
 
   if (status === "sent") {
     return (
-      <div ref={sentRef} tabIndex={-1} className="border-l-4 border-green-700 pl-5 outline-none">
+      <div ref={sentRef} tabIndex={-1} className="scroll-mt-24 border-l-4 border-green-700 pl-5 outline-none">
         <h2 className="text-2xl font-bold text-gray-900">Message sent</h2>
         <p className="mt-2 text-gray-700">
           Thanks. It&apos;s in my inbox, and I&apos;ll reply to{" "}
